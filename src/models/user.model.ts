@@ -1,0 +1,40 @@
+import {Model, Schema, model} from "mongoose";
+import { IUser, IUserDocument } from "../types/index.js";
+import bcrypt from "bcrypt";
+
+const userSchema = new Schema<IUserDocument, Model<IUserDocument>>({
+    username: {
+        type: String,
+        default: "anonymous",
+        trim: true,
+        unique: true,
+        minlength:6,
+        lowercase: true
+    },
+    email: {
+        type: String,
+        trim: true,
+        lowercase: true,
+        unique: true,
+        required: [true, "Email address is required"],
+        match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, 'Please fill a valid email address']
+    },
+    profileImage: {
+        type: String,
+        default: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQz3XbgqPWjpcGeuSXJJq-pOo7acTbDktc7FYvWsLVSUeu3FVFMOxUdOvcj&s=10",
+    },
+    password: {
+        type: String,
+        required: [true, "Password is required"],
+        trim: true,
+    }
+}, {timestamps: true});
+
+// password hashing
+userSchema.pre<IUserDocument>("save", async function() {
+    if (!this.isModified('password')) return;
+    this.password = await bcrypt.hash(this.password, 10);
+})
+
+const userModel = model("user", userSchema);
+export default userModel;

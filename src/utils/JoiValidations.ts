@@ -1,10 +1,14 @@
 import Joi from "joi";
 import { IUser } from "../types/index.js";
-import ApiError from "./ApiError.js";
-import status from "http-status";
 
 // Schemas
-const userRegisterSchema = Joi.object({
+const userRegisterSchema: Joi.ObjectSchema<IUser> = Joi.object({
+    username: Joi.string().alphanum().min(6),
+    email: Joi.string().email().required(),
+    password: Joi.string().alphanum().min(6).required()
+})
+
+const userLoginSchema: Joi.ObjectSchema<IUser> = Joi.object({
     username: Joi.string().alphanum().min(6),
     email: Joi.string().email().required(),
     password: Joi.string().alphanum().min(6).required()
@@ -13,5 +17,10 @@ const userRegisterSchema = Joi.object({
 // Validator
 export const validateUserRegister = (body: IUser) => {
     const { error, value } = userRegisterSchema.validate(body);
+    return {error, value};
+}
+
+export const validateUserLogin = (body: IUser) => {
+    const { error, value } = userLoginSchema.validate(body);
     return {error, value};
 }

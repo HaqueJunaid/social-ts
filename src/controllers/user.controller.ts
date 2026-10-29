@@ -1,11 +1,12 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { validateUserRegister } from "../utils/JoiValidations.js";
+import { validateUserLogin, validateUserRegister } from "../utils/JoiValidations.js";
 import ApiError from "../utils/ApiError.js";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import { generateEmailVerifiactionToken, verifyEmailVerificationToken } from "../utils/Token.js";
 import { sendVerificationEmail } from "../utils/Mail.js";
+import { IUserDocument } from "../types/index.js";
 
 // Controller -> User Registration
 export const registerUser = async (req: Request, res: Response) => {
@@ -70,7 +71,7 @@ export const registerUser = async (req: Request, res: Response) => {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
                 success: false,
-                message: error.message,
+                message: error?.message,
                 errors: error.error,
             });
         }
@@ -122,7 +123,7 @@ export const verifyUser = async (req: Request, res: Response) => {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
                 success: false,
-                message: error.message,
+                message: error?.message,
                 errors: error.error,
             });
         }
@@ -131,6 +132,64 @@ export const verifyUser = async (req: Request, res: Response) => {
             success: false,
             message: "Internal Server Error",
             errors: [],
+        });
+    }
+}
+
+// Controller -> User Login
+export const loginUser = async (req: Request, res: Response) => {
+    try {
+
+        const {error, value} = validateUserLogin(req.body);
+
+        if (error) {
+            console.log(error.details[0].message);
+            throw new ApiError(status.BAD_REQUEST, error.details[0]?.message);
+        }
+
+        const user = await userModel.findOne<IUserDocument>({
+            email: value.email
+        })
+
+
+        if (!user) {
+            throw new ApiError(status.NOT_FOUND, "User not found with these credentials");
+        }
+
+        const isPassowrdMatched = await user.comparePassword(value.password);
+
+        if (!isPassowrdMatched)  {
+            throw new ApiError(status.NOT_FOUND, "User not found with these credentials");
+        }
+
+        if (!user.isVerified) {
+            let token = await generateEmailVerifiactionToken({user_id: user._id, user_email: user.email});
+
+            await sendVerificationEmail(user.email, token);
+
+            user.emailVerificationToken = token;
+            user.emailVerificationTokenExpires = new Date(Date.now() + 3600000);
+
+            await user.save();
+
+            return res.status(status.UNAUTHORIZED).send(new ApiResponse(status.UNAUTHORIZED, {success: false}, "User is not verified. Verification email sent again, please verify your email to login"));
+        }
+
+        res.status(status.OK).send(new ApiResponse(status.OK, user, "User Logged in successfully!"))
+
+    } catch (error) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error?.message,
+                errors: error.error
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal Server Error",
+            errors: []
         });
     }
 }

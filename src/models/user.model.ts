@@ -48,5 +48,9 @@ userSchema.pre<IUserDocument>("save", async function() {
     this.password = await bcrypt.hash(this.password, 10);
 })
 
+userSchema.methods.comparePassword = async function (password: string) {
+    return await bcrypt.compare(password, this.password);
+}
+
 const userModel = model("user", userSchema);
 export default userModel;

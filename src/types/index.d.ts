@@ -7,7 +7,8 @@ export interface Ienv {
     mongo_uri: string | undefined,
     smtp_password: string | undefined,
     smtp_user: string | undefined,
-    jwt_secret_base: string | undefined
+    jwt_secret_base: string | undefined,
+    jwt_secret: string
 }
 
 export interface IUser {
@@ -20,6 +21,10 @@ export interface IUser {
     isVerified: boolean
 }
 
+export interface IUserMethods {
+    comparePassword: (password: string) => Promise<boolean>
+}
+
 export interface IVerificationTokenPayload {
     user_email: string,
     user_id: mongoose.Types.ObjectId | string
@@ -27,4 +32,4 @@ export interface IVerificationTokenPayload {
 
 export interface IVerificationTokenPayloadDecoded extends IVerificationTokenPayload, JwtPayload {}
 
-export interface IUserDocument extends IUser, Document {}
+export interface IUserDocument extends IUser, IUserMethods, Document {}

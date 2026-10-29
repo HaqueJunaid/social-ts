@@ -10,4 +10,5 @@ export const config:Ienv = {
     smtp_password: process.env.SMTP_PASS,
     smtp_user: process.env.SMTP_USER,
     jwt_secret_base: process.env.JWT_SECRET_BASE,
+    jwt_secret: process.env.JWT_SECRET || "something secret"
 }

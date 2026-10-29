@@ -1,10 +1,10 @@
 import cookieParser from "cookie-parser";
-import express, { Request, Response } from "express";
+import express, { Request, Response, Application } from "express";
 import {status} from "http-status";
 import userRouter from "./routes/user.router.js";
 
 // Express instance
-const app = express();
+const app: Application = express();
 
 // Util middlewares
 app.use(express.json());

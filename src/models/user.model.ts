@@ -27,6 +27,18 @@ const userSchema = new Schema<IUserDocument, Model<IUserDocument>>({
         type: String,
         required: [true, "Password is required"],
         trim: true,
+    },
+    isVerified: {
+        type: Boolean,
+        default: false
+    },
+    emailVerificationToken: {
+        type: String,
+        default: null
+    },
+    emailVerificationTokenExpires: {
+        type: Date,
+        default: null
     }
 }, {timestamps: true});
 

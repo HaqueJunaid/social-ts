@@ -4,6 +4,8 @@ import { validateUserRegister } from "../utils/JoiValidations.js";
 import ApiError from "../utils/ApiError.js";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
+import { generateEmailVerifiactionToken } from "../utils/Token.js";
+import { sendVerificationEmail } from "../utils/Mail.js";
 
 // Controller -> User Registration
 export const registerUser = async (req: Request, res: Response) => {
@@ -32,9 +34,20 @@ export const registerUser = async (req: Request, res: Response) => {
             password: value?.password
         })
 
+        let token = await generateEmailVerifiactionToken({user_email: newUser.email, user_id: newUser._id});
+
+        if (!token) {
+            throw new ApiError(status.INTERNAL_SERVER_ERROR, "Verification token generation failed");
+        }
+
+        await sendVerificationEmail(newUser.email, token);
+
+        newUser.emailVerificationToken = token;
+        newUser.emailVerificationTokenExpires = new Date(Date.now() + 3600000); // 1 hour from now
+
         await newUser.save();
 
-        res.status(status.OK).send(new ApiResponse(status.CREATED, { success: true, user: newUser },"User registered successfully"))
+        res.status(status.OK).send(new ApiResponse(status.CREATED, { success: true, user: newUser },"User registered successfully and verification email sent"));
 
     } catch (error: unknown) {
         if (error instanceof ApiError) {

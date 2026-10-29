@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { JwtPayload } from "jsonwebtoken";
 import { Document} from "mongoose";
 
 export interface Ienv {
@@ -22,7 +22,9 @@ export interface IUser {
 
 export interface IVerificationTokenPayload {
     user_email: string,
-    user_id: mongoose.Object.Type
+    user_id: mongoose.Types.ObjectId | string
 }
+
+export interface IVerificationTokenPayloadDecoded extends IVerificationTokenPayload, JwtPayload {}
 
 export interface IUserDocument extends IUser, Document {}

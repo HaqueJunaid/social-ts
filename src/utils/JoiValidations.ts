@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { IUserSchema } from "../types/index.js";
+import { IUser } from "../types/index.js";
 import ApiError from "./ApiError.js";
 import status from "http-status";
 
@@ -11,8 +11,7 @@ const userRegisterSchema = Joi.object({
 })
 
 // Validator
-export const validateUserRegister = (body: IUserSchema) => {
+export const validateUserRegister = (body: IUser) => {
     const { error, value } = userRegisterSchema.validate(body);
-
     return {error, value};
 }

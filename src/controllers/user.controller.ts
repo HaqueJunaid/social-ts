@@ -4,7 +4,7 @@ import { validateUserRegister } from "../utils/JoiValidations.js";
 import ApiError from "../utils/ApiError.js";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
-import { generateEmailVerifiactionToken } from "../utils/Token.js";
+import { generateEmailVerifiactionToken, verifyEmailVerificationToken } from "../utils/Token.js";
 import { sendVerificationEmail } from "../utils/Mail.js";
 
 // Controller -> User Registration
@@ -31,7 +31,7 @@ export const registerUser = async (req: Request, res: Response) => {
 
         // If user exists but is not verified, send verification email again and update the token and expiry in the database.
         if (isExistingUser && !isExistingUser.isVerified) {
-            let token = await generateEmailVerifiactionToken({user_email: isExistingUser.email, user_id: isExistingUser._id});
+            let token = await generateEmailVerifiactionToken({ user_email: isExistingUser.email, user_id: isExistingUser._id });
 
             await sendVerificationEmail(isExistingUser.email, token);
 
@@ -40,7 +40,7 @@ export const registerUser = async (req: Request, res: Response) => {
 
             await isExistingUser.save();
 
-            return res.status(status.OK).send(new ApiResponse(status.OK, { success: true },"User already exists but not verified. Verification email sent again"));
+            return res.status(status.OK).send(new ApiResponse(status.OK, { success: true }, "User already exists but not verified. Verification email sent again"));
         }
 
         let newUser = new userModel({
@@ -49,7 +49,7 @@ export const registerUser = async (req: Request, res: Response) => {
             password: value?.password
         })
 
-        let token = await generateEmailVerifiactionToken({user_email: newUser.email, user_id: newUser._id});
+        let token = await generateEmailVerifiactionToken({ user_email: newUser.email, user_id: newUser._id });
 
         if (!token) {
             throw new ApiError(status.INTERNAL_SERVER_ERROR, "Verification token generation failed");
@@ -64,8 +64,60 @@ export const registerUser = async (req: Request, res: Response) => {
 
         let user = await userModel.findById(newUser._id).select("-password -emailVerificationToken -emailVerificationTokenExpires");
 
-        res.status(status.OK).send(new ApiResponse(status.CREATED, { success: true, user },"User registered successfully and verification email sent"));
+        res.status(status.OK).send(new ApiResponse(status.CREATED, { success: true, user }, "User registered successfully and verification email sent"));
 
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                errors: error.error,
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal Server Error",
+            errors: [],
+        });
+    }
+}
+
+// Controller -> User Verification
+export const verifyUser = async (req: Request, res: Response) => {
+    try {
+        let { token } = req.query
+
+        let {user_id, user_email} = await verifyEmailVerificationToken(token as string);
+
+        if (!user_email || !user_id) {
+            throw new ApiError(status.BAD_REQUEST, "Invalid or expired token");
+        }
+
+        console.log({user_id, user_email});
+
+        const user = await userModel.findOne({
+            _id: user_id,
+            email: user_email,
+            emailVerificationToken: token as string,
+            emailVerificationTokenExpires: { $gte: new Date(Date.now()) }
+        });
+
+        if (!user) {
+            throw new ApiError(status.NOT_FOUND, "User not found");
+        }
+
+        if (user.isVerified) {
+            throw new ApiError(status.BAD_REQUEST, "User already verified");
+        }
+
+        user.isVerified = true;
+        user.emailVerificationToken = null;
+        user.emailVerificationTokenExpires = null;
+
+        await user.save();
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User verified successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({

@@ -24,8 +24,23 @@ export const registerUser = async (req: Request, res: Response) => {
             ]
         })
 
-        if (isExistingUser) {
+        // If user exists and is verified, throw conflict error. If user exists but is not verified, send verification email again.
+        if (isExistingUser && isExistingUser.isVerified) {
             throw new ApiError(status.CONFLICT, "User with these credentials already exists");
+        }
+
+        // If user exists but is not verified, send verification email again and update the token and expiry in the database.
+        if (isExistingUser && !isExistingUser.isVerified) {
+            let token = await generateEmailVerifiactionToken({user_email: isExistingUser.email, user_id: isExistingUser._id});
+
+            await sendVerificationEmail(isExistingUser.email, token);
+
+            isExistingUser.emailVerificationToken = token;
+            isExistingUser.emailVerificationTokenExpires = new Date(Date.now() + 3600000); // 1 hour from now
+
+            await isExistingUser.save();
+
+            return res.status(status.OK).send(new ApiResponse(status.OK, { success: true },"User already exists but not verified. Verification email sent again"));
         }
 
         let newUser = new userModel({
@@ -47,7 +62,9 @@ export const registerUser = async (req: Request, res: Response) => {
 
         await newUser.save();
 
-        res.status(status.OK).send(new ApiResponse(status.CREATED, { success: true, user: newUser },"User registered successfully and verification email sent"));
+        let user = await userModel.findById(newUser._id).select("-password -emailVerificationToken -emailVerificationTokenExpires");
+
+        res.status(status.OK).send(new ApiResponse(status.CREATED, { success: true, user },"User registered successfully and verification email sent"));
 
     } catch (error: unknown) {
         if (error instanceof ApiError) {

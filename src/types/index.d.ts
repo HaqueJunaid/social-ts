@@ -18,7 +18,9 @@ export interface IUser {
     password: string,
     emailVerificationToken: string | null,
     emailVerificationTokenExpires: Date | null,
-    isVerified: boolean
+    isVerified: boolean,
+    refreshToken: string | null,
+    refreshTokenExpires: Date | null,
 }
 
 export interface IUserMethods {
@@ -33,3 +35,11 @@ export interface IVerificationTokenPayload {
 export interface IVerificationTokenPayloadDecoded extends IVerificationTokenPayload, JwtPayload {}
 
 export interface IUserDocument extends IUser, IUserMethods, Document {}
+
+declare global {
+    namespace Express {
+        interface Request {
+            user?: JwtPayload;
+        }
+    }
+}

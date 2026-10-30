@@ -39,6 +39,14 @@ const userSchema = new Schema<IUserDocument, Model<IUserDocument>>({
     emailVerificationTokenExpires: {
         type: Date,
         default: null
+    },
+    refreshToken: {
+        type: String,
+        default: null
+    },
+    refreshTokenExpires: {
+        type: Date,
+        default: null
     }
 }, {timestamps: true});
 

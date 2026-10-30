@@ -4,9 +4,10 @@ import { validateUserLogin, validateUserRegister } from "../utils/JoiValidations
 import ApiError from "../utils/ApiError.js";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
-import { generateEmailVerifiactionToken, verifyEmailVerificationToken } from "../utils/Token.js";
+import { generateEmailVerifiactionToken, signJwtTokens, verifyAccessToken, verifyEmailVerificationToken } from "../utils/Token.js";
 import { sendVerificationEmail } from "../utils/Mail.js";
 import { IUserDocument } from "../types/index.js";
+import { setCookie } from "../utils/setCookie.js";
 
 // Controller -> User Registration
 export const registerUser = async (req: Request, res: Response) => {
@@ -27,7 +28,21 @@ export const registerUser = async (req: Request, res: Response) => {
 
         // If user exists and is verified, throw conflict error. If user exists but is not verified, send verification email again.
         if (isExistingUser && isExistingUser.isVerified) {
-            throw new ApiError(status.CONFLICT, "User with these credentials already exists");
+
+            let { accessToken, refreshToken } = await signJwtTokens({ id: isExistingUser._id, email: isExistingUser.email });
+
+            if (!accessToken || !refreshToken) {
+                throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
+            }
+
+            isExistingUser.refreshToken = refreshToken;
+            isExistingUser.refreshTokenExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+
+            await isExistingUser.save();
+
+            setCookie(res, accessToken, refreshToken);
+
+            return res.status(status.OK).send(new ApiResponse(status.OK, { accessToken }, "User with these credentials already exists, Logged in successfully!"))
         }
 
         // If user exists but is not verified, send verification email again and update the token and expiry in the database.
@@ -89,13 +104,11 @@ export const verifyUser = async (req: Request, res: Response) => {
     try {
         let { token } = req.query
 
-        let {user_id, user_email} = await verifyEmailVerificationToken(token as string);
+        let { user_id, user_email } = await verifyEmailVerificationToken(token as string);
 
         if (!user_email || !user_id) {
             throw new ApiError(status.BAD_REQUEST, "Invalid or expired token");
         }
-
-        console.log({user_id, user_email});
 
         const user = await userModel.findOne({
             _id: user_id,
@@ -109,7 +122,20 @@ export const verifyUser = async (req: Request, res: Response) => {
         }
 
         if (user.isVerified) {
-            throw new ApiError(status.BAD_REQUEST, "User already verified");
+            let { accessToken, refreshToken } = await signJwtTokens({ id: user._id, email: user.email });
+
+            if (!accessToken || !refreshToken) {
+                throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
+            }
+
+            user.refreshToken = refreshToken;
+            user.refreshTokenExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+
+            await user.save();
+
+            setCookie(res, accessToken, refreshToken);
+
+            return res.status(status.OK).send(new ApiResponse(status.OK, { accessToken }, "User already verified, Logged in successfully!"))
         }
 
         user.isVerified = true;
@@ -140,7 +166,7 @@ export const verifyUser = async (req: Request, res: Response) => {
 export const loginUser = async (req: Request, res: Response) => {
     try {
 
-        const {error, value} = validateUserLogin(req.body);
+        const { error, value } = validateUserLogin(req.body);
 
         if (error) {
             console.log(error.details[0].message);
@@ -158,12 +184,12 @@ export const loginUser = async (req: Request, res: Response) => {
 
         const isPassowrdMatched = await user.comparePassword(value.password);
 
-        if (!isPassowrdMatched)  {
+        if (!isPassowrdMatched) {
             throw new ApiError(status.NOT_FOUND, "User not found with these credentials");
         }
 
         if (!user.isVerified) {
-            let token = await generateEmailVerifiactionToken({user_id: user._id, user_email: user.email});
+            let token = await generateEmailVerifiactionToken({ user_id: user._id, user_email: user.email });
 
             await sendVerificationEmail(user.email, token);
 
@@ -172,10 +198,23 @@ export const loginUser = async (req: Request, res: Response) => {
 
             await user.save();
 
-            return res.status(status.UNAUTHORIZED).send(new ApiResponse(status.UNAUTHORIZED, {success: false}, "User is not verified. Verification email sent again, please verify your email to login"));
+            return res.status(status.UNAUTHORIZED).send(new ApiResponse(status.UNAUTHORIZED, { success: false }, "User is not verified. Verification email sent again, please verify your email to login"));
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, user, "User Logged in successfully!"))
+        let { accessToken, refreshToken } = await signJwtTokens({ id: user._id, email: user.email });
+
+        if (!accessToken || !refreshToken) {
+            throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
+        }
+
+        user.refreshToken = refreshToken;
+        user.refreshTokenExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+
+        await user.save();
+
+        setCookie(res, accessToken, refreshToken);
+
+        res.status(status.OK).send(new ApiResponse(status.OK, { accessToken }, "User Logged in successfully!"))
 
     } catch (error) {
         if (error instanceof ApiError) {
@@ -191,5 +230,78 @@ export const loginUser = async (req: Request, res: Response) => {
             message: "Internal Server Error",
             errors: []
         });
+    }
+}
+
+// Controller -> Get User
+export const getUser = async (req: Request, res: Response) => {
+    try {
+
+        if (!req.user) {
+            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
+        }
+
+        const user = await userModel.findById(req.user?.id).select("-password -refreshToken -refreshTokenExpires -emailVerificationTokenExpires -emailVerificationToken -isVerified");
+
+        if (!user) {
+            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
+        }
+
+        res.status(status.OK).send(new ApiResponse(status.OK, { user }, "User fetched successfully"));
+
+    } catch (error) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error?.message,
+                errors: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal Server Error",
+                errors: []
+            });
+        }
+    }
+}
+
+// Controller -> User Logout
+export const logoutUser = async (req: Request, res: Response) => {
+    try {
+
+        if (!req.user) {
+            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
+        }
+
+        const user = await userModel.findById(req.user?.id);
+
+        if (!user) {
+            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
+        }
+
+        user.refreshToken = null;
+        user.refreshTokenExpires = null;
+
+        await user.save();
+
+        res.clearCookie("refreshToken");
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User logged out successfully!"));
+
+    } catch (error) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error?.message,
+                errors: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal Server Error",
+                errors: []
+            });
+        }
     }
 }

@@ -20,6 +20,7 @@ export interface IUser {
     email: string,
     profileImage?: string | undefined,
     password: string,
+    bio?: string | undefined,
     emailVerificationToken: string | null,
     emailVerificationTokenExpires: Date | null,
     isVerified: boolean,

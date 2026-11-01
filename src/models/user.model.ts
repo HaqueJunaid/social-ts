@@ -28,6 +28,11 @@ const userSchema = new Schema<IUserDocument, Model<IUserDocument>>({
         required: [true, "Password is required"],
         trim: true,
     },
+    bio: {
+        type: String,
+        default: null,
+        trim: true,
+    },
     isVerified: {
         type: Boolean,
         default: false

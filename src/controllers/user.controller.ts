@@ -3,6 +3,7 @@ import ApiError from "../utils/ApiError.js";
 import status from "http-status";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
+import { validateBio } from "../utils/JoiValidations.js";
 
 // Controller -> Get User
 export const getUser = async (req: Request, res: Response) => {
@@ -33,6 +34,49 @@ export const getUser = async (req: Request, res: Response) => {
                 message: "Internal Server Error",
                 errors: []
             });
+        }
+    }
+}
+
+// Controller -> Update User Bio
+export const updateBio = async (req: Request, res: Response) => {
+    try {
+
+        const {error, value} = validateBio(req.body);
+
+        if (error) {
+            throw new ApiError(status.BAD_REQUEST, error?.message || "Something is off with bio");
+        }
+
+        if (!req.user) {
+            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated")
+        }
+
+        let user = await userModel.findById(req.user?.id);
+
+
+        if (!user) {
+            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
+        }
+
+        user.bio = value.bio;
+        await user.save();
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User bio updated successfully"));
+
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            })
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal Server Error",
+                error: []
+            })
         }
     }
 }

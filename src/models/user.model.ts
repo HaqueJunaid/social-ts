@@ -47,6 +47,10 @@ const userSchema = new Schema<IUserDocument, Model<IUserDocument>>({
     refreshTokenExpires: {
         type: Date,
         default: null
+    },
+    tokenVersion: {
+        type: Number,
+        default: 0
     }
 }, {timestamps: true});
 

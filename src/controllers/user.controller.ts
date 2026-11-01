@@ -29,7 +29,7 @@ export const registerUser = async (req: Request, res: Response) => {
         // If user exists and is verified, throw conflict error. If user exists but is not verified, send verification email again.
         if (isExistingUser && isExistingUser.isVerified) {
 
-            let { accessToken, refreshToken } = await signJwtTokens({ id: isExistingUser._id, email: isExistingUser.email });
+            let { accessToken, refreshToken } = await signJwtTokens({ id: isExistingUser._id, tokenVersion: isExistingUser.tokenVersion });
 
             if (!accessToken || !refreshToken) {
                 throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
@@ -122,7 +122,7 @@ export const verifyUser = async (req: Request, res: Response) => {
         }
 
         if (user.isVerified) {
-            let { accessToken, refreshToken } = await signJwtTokens({ id: user._id, email: user.email });
+            let { accessToken, refreshToken } = await signJwtTokens({ id: user._id, tokenVersion: user.tokenVersion });
 
             if (!accessToken || !refreshToken) {
                 throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
@@ -189,7 +189,7 @@ export const loginUser = async (req: Request, res: Response) => {
         }
 
         if (!user.isVerified) {
-            let token = await generateEmailVerifiactionToken({ user_id: user._id, user_email: user.email });
+            let token = generateEmailVerifiactionToken({ user_id: user._id, user_email: user.email });
 
             await sendVerificationEmail(user.email, token);
 
@@ -201,7 +201,7 @@ export const loginUser = async (req: Request, res: Response) => {
             return res.status(status.UNAUTHORIZED).send(new ApiResponse(status.UNAUTHORIZED, { success: false }, "User is not verified. Verification email sent again, please verify your email to login"));
         }
 
-        let { accessToken, refreshToken } = await signJwtTokens({ id: user._id, email: user.email });
+        let { accessToken, refreshToken } = await signJwtTokens({ id: user._id, tokenVersion: user.tokenVersion });
 
         if (!accessToken || !refreshToken) {
             throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
@@ -269,39 +269,37 @@ export const getUser = async (req: Request, res: Response) => {
 // Controller -> User Logout
 export const logoutUser = async (req: Request, res: Response) => {
     try {
-
         if (!req.user) {
             throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
         }
 
-        const user = await userModel.findById(req.user?.id);
-
-        if (!user) {
-            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
-        }
-
-        user.refreshToken = null;
-        user.refreshTokenExpires = null;
-
-        await user.save();
+        await userModel.findOneAndUpdate(
+            { _id: req.user.id },
+            {
+                $inc: { tokenVersion: 1 },
+                $set: { refreshToken: null, refreshTokenExpires: null }
+            }
+        );
 
         res.clearCookie("refreshToken");
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User logged out successfully!"));
+        return res.status(status.OK).send(
+            new ApiResponse(status.OK, {}, "User logged out successfully!")
+        );
 
     } catch (error) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
                 success: false,
-                message: error?.message,
+                message: error.message,
                 errors: error.error
             });
-        } else {
-            return res.status(500).json({
-                success: false,
-                message: "Internal Server Error",
-                errors: []
-            });
         }
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal Server Error",
+            errors: []
+        });
     }
-}
+};

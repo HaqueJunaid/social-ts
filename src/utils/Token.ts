@@ -3,11 +3,11 @@ import { IVerificationTokenPayload, IVerificationTokenPayloadDecoded } from "../
 import { config } from "../config/index.js";
 
 export const signAccessToken = (payload: JwtPayload): string => {
-    return jwt.sign(payload, config.jwt_secret_base as Secret, { expiresIn: "15m" }) as string;
+    return jwt.sign(payload, config.jwt_access_secret as Secret, { expiresIn: "15m" }) as string;
 }
 
 export const signRefreshToken = (payload: JwtPayload): string => {
-    return jwt.sign(payload, config.jwt_secret_base as Secret, { expiresIn: "7d" });
+    return jwt.sign(payload, config.jwt_refresh_secret as Secret, { expiresIn: "7d" });
 }
 
 export const signJwtTokens = (payload: JwtPayload): { accessToken: string, refreshToken: string } => {
@@ -18,11 +18,11 @@ export const signJwtTokens = (payload: JwtPayload): { accessToken: string, refre
 }
 
 export const verifyAccessToken = (token: string): JwtPayload => {
-    return jwt.verify(token as string, config.jwt_secret_base as Secret) as JwtPayload;
+    return jwt.verify(token as string, config.jwt_access_secret as Secret) as JwtPayload;
 }
 
 export const verifyRefreshToken = (token: string): JwtPayload => {
-    return jwt.verify(token as string, config.jwt_secret_base as Secret) as JwtPayload;
+    return jwt.verify(token as string, config.jwt_refresh_secret as Secret) as JwtPayload;
 }
 
 export const generateEmailVerifiactionToken = (payload: IVerificationTokenPayload): string => {

@@ -8,7 +8,8 @@ export interface Ienv {
     smtp_password: string | undefined,
     smtp_user: string | undefined,
     jwt_secret_base: string | undefined,
-    jwt_secret: string
+    jwt_access_secret: string
+    jwt_refresh_secret: string
 }
 
 export interface IUser {
@@ -21,6 +22,7 @@ export interface IUser {
     isVerified: boolean,
     refreshToken: string | null,
     refreshTokenExpires: Date | null,
+    tokenVersion: number,
 }
 
 export interface IUserMethods {

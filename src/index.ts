@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import express, { Request, Response, Application } from "express";
 import {status} from "http-status";
 import userRouter from "./routes/user.router.js";
+import { errorHandler } from "./middlewares/error.js";
 
 // Express instance
 const app: Application = express();
@@ -20,4 +21,6 @@ app.get("/api/health", (req:Request, res:Response) => {
 // Routes -> All
 app.use("/api/user", userRouter);
 
+
+app.use(errorHandler);
 export default app;

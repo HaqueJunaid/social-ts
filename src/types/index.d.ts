@@ -1,5 +1,5 @@
 import { JwtPayload } from "jsonwebtoken";
-import { Document} from "mongoose";
+import { Document } from "mongoose";
 
 export interface Ienv {
     port: string | nunber,
@@ -9,7 +9,10 @@ export interface Ienv {
     smtp_user: string | undefined,
     jwt_secret_base: string | undefined,
     jwt_access_secret: string
-    jwt_refresh_secret: string
+    jwt_refresh_secret: string,
+    cloudinary_cloude_name: string | undefined,
+    cloudinary_api_key: string | undefined,
+    cloudinary_api_secret: string | undefined
 }
 
 export interface IUser {
@@ -34,9 +37,9 @@ export interface IVerificationTokenPayload {
     user_id: mongoose.Types.ObjectId | string
 }
 
-export interface IVerificationTokenPayloadDecoded extends IVerificationTokenPayload, JwtPayload {}
+export interface IVerificationTokenPayloadDecoded extends IVerificationTokenPayload, JwtPayload { }
 
-export interface IUserDocument extends IUser, IUserMethods, Document {}
+export interface IUserDocument extends IUser, IUserMethods, Document { }
 
 declare global {
     namespace Express {

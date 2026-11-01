@@ -29,7 +29,7 @@ export const registerUser = async (req: Request, res: Response) => {
         // If user exists and is verified, throw conflict error. If user exists but is not verified, send verification email again.
         if (isExistingUser && isExistingUser.isVerified) {
 
-            let { accessToken, refreshToken } = await signJwtTokens({ id: isExistingUser._id, tokenVersion: isExistingUser.tokenVersion });
+            let { accessToken, refreshToken } = signJwtTokens({ id: isExistingUser._id, tokenVersion: isExistingUser.tokenVersion });
 
             if (!accessToken || !refreshToken) {
                 throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
@@ -37,6 +37,7 @@ export const registerUser = async (req: Request, res: Response) => {
 
             isExistingUser.refreshToken = refreshToken;
             isExistingUser.refreshTokenExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+            isExistingUser.profileImage = req.file?.path || isExistingUser.profileImage;
 
             await isExistingUser.save();
 
@@ -62,7 +63,8 @@ export const registerUser = async (req: Request, res: Response) => {
         let newUser = new userModel({
             username: value?.username || value?.email.split("@")[0],
             email: value?.email,
-            password: value?.password
+            password: value?.password,
+            profileImage: req.file?.path || undefined,
         })
 
         let token = await generateEmailVerifiactionToken({ user_email: newUser.email, user_id: newUser._id });

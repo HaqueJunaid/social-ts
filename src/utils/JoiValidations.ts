@@ -5,7 +5,8 @@ import { IUser } from "../types/index.js";
 const userRegisterSchema: Joi.ObjectSchema<IUser> = Joi.object({
     username: Joi.string().alphanum().min(6),
     email: Joi.string().email().required(),
-    password: Joi.string().alphanum().min(6).required()
+    password: Joi.string().alphanum().min(6).required(),
+    profileImage: Joi.string().uri().optional()
 })
 
 const userLoginSchema: Joi.ObjectSchema<IUser> = Joi.object({

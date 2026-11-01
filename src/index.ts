@@ -1,6 +1,7 @@
 import cookieParser from "cookie-parser";
 import express, { Request, Response, Application } from "express";
 import {status} from "http-status";
+import authRouter from "./routes/auth.router.js";
 import userRouter from "./routes/user.router.js";
 import { errorHandler } from "./middlewares/error.js";
 
@@ -19,8 +20,8 @@ app.get("/api/health", (req:Request, res:Response) => {
 })
 
 // Routes -> All
+app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
-
 
 app.use(errorHandler);
 export default app;

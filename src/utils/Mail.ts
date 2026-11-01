@@ -3,7 +3,7 @@ import { transporter } from "../config/nodemailer.js";
 
 // Send Verificaiton Email
 export const sendVerificationEmail = async (email: string, payload: string) => {
-    const verficationLink = `http://localhost:${config.port}/api/user/verify-email?token=${payload}`;
+    const verficationLink = `http://localhost:${config.port}/api/auth/verify-email?token=${payload}`;
     const mailOptions = {
         from: config.smtp_user,
         to: email,

@@ -20,3 +20,22 @@ export const sendVerificationEmail = async (email: string, payload: string) => {
         }
     });
 }
+
+export const sendPasswordResetEmail = async (email: string, payload: string) => {
+    const resetLink = `http://localhost:${config.port}/api/auth/reset-password?token=${payload}`;
+    const mailOptions = {
+        from: config.smtp_user,
+        to: email,
+        subject: "Password Reset",
+        html: `<p>Click the link below to reset your password:</p>
+               <a href="${resetLink}">${resetLink}</a>`
+    }
+
+    await transporter.sendMail(mailOptions, (error, info) => {
+        if (error) {
+            console.error("Error sending email:", error);
+        } else {
+            console.log("Email sent:", info.response);
+        }
+    });
+};

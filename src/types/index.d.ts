@@ -27,6 +27,8 @@ export interface IUser {
     refreshToken: string | null,
     refreshTokenExpires: Date | null,
     tokenVersion: number,
+    passwordResetToken: string | null,
+    passwordResetTokenExpires: date | null
 }
 
 export interface IUserMethods {

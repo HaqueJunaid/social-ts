@@ -27,6 +27,13 @@ const changePasswordSchema = Joi.object({
     })
 });
 
+const resetPasswordSchema = Joi.object({
+    newPassword: Joi.string().alphanum().min(6).required(),
+    confirmPassword: Joi.string().alphanum().min(6).required().valid(Joi.ref('newPassword')).messages({
+        'any.only': 'Confirm password must match new password'
+    })
+});
+
 // Validator
 export const validateUserRegister = (body: IUser) => {
     const { error, value } = userRegisterSchema.validate(body);
@@ -46,5 +53,10 @@ export const validateBio = (body: {bio: string}) => {
 export const validateChangePassword = (body: { oldPassword: string; newPassword: string; confirmPassword: string }) => {
     const { error, value } = changePasswordSchema.validate(body);
     console.log({error, value})
+    return { error, value };
+}
+
+export const validateResetPassword = (body: { newPassword: string; confirmPassword: string }) => {
+    const { error, value } = resetPasswordSchema.validate(body);
     return { error, value };
 }

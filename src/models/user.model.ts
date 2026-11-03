@@ -45,6 +45,14 @@ const userSchema = new Schema<IUserDocument, Model<IUserDocument>>({
         type: Date,
         default: null
     },
+    passwordResetToken: {
+        type: String,
+        default: null
+    },
+    passwordResetTokenExpires: {
+        type: Date,
+        default: null
+    },
     refreshToken: {
         type: String,
         default: null

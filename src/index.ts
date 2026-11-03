@@ -24,4 +24,9 @@ app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 
 app.use(errorHandler);
+
+app.use((req: Request, res: Response) => {
+    res.status(status.NOT_FOUND).json({message: "Route not found"});
+});
+
 export default app;

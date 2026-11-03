@@ -1,11 +1,11 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { validateChangePassword, validateUserLogin, validateUserRegister } from "../utils/JoiValidations.js";
+import { validateChangePassword, validateUserLogin, validateUserRegister, validateResetPassword } from "../utils/JoiValidations.js";
 import ApiError from "../utils/ApiError.js";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
-import { generateEmailVerifiactionToken, signAccessToken, signJwtTokens, verifyAccessToken, verifyEmailVerificationToken, verifyRefreshToken } from "../utils/Token.js";
-import { sendVerificationEmail } from "../utils/Mail.js";
+import { generateEmailVerifiactionToken, passwordResetToken, signAccessToken, signJwtTokens, verifyEmailVerificationToken, verifyPasswordResetToken, verifyRefreshToken } from "../utils/Token.js";
+import { sendPasswordResetEmail, sendVerificationEmail } from "../utils/Mail.js";
 import { IUserDocument } from "../types/index.js";
 import { setCookie } from "../utils/setCookie.js";
 
@@ -89,7 +89,7 @@ export const registerUser = async (req: Request, res: Response) => {
             return res.status(error.statusCode).json({
                 success: false,
                 message: error?.message,
-                errors: error.error,
+                error: error.error,
             });
         }
 
@@ -152,7 +152,7 @@ export const verifyUser = async (req: Request, res: Response) => {
             return res.status(error.statusCode).json({
                 success: false,
                 message: error?.message,
-                errors: error.error,
+                error: error.error,
             });
         }
 
@@ -223,7 +223,7 @@ export const loginUser = async (req: Request, res: Response) => {
             return res.status(error.statusCode).json({
                 success: false,
                 message: error?.message,
-                errors: error.error
+                error: error.error
             });
         }
 
@@ -261,7 +261,7 @@ export const logoutUser = async (req: Request, res: Response) => {
             return res.status(error.statusCode).json({
                 success: false,
                 message: error.message,
-                errors: error.error
+                error: error.error
             });
         }
 
@@ -329,7 +329,6 @@ export const changePassword = async (req: Request, res: Response) => {
 
         let {error, value} = validateChangePassword(req.body);
 
-        console.log(error);
         if (error) {
             throw new ApiError(status.BAD_REQUEST, error.details[0]?.message);
         }
@@ -367,6 +366,103 @@ export const changePassword = async (req: Request, res: Response) => {
                 success: false,
                 message: "Internal Server Error",
                 errors: []
+            });
+        }
+    }
+}
+
+// Controller -> Forgot Password: Send's a password reset link to the user's email.
+export const forgotPassword = async (req: Request, res: Response) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            throw new ApiError(status.BAD_REQUEST, "Email is required");
+        }
+
+        let user = await userModel.findOne({email});
+
+        if (!user) {
+            throw new ApiError(status.NOT_FOUND, "User not found with this email");
+        }
+
+        let token = passwordResetToken({ user_id: user._id });
+
+        await sendPasswordResetEmail(user.email, token);
+
+        user.passwordResetToken = token;
+        user.passwordResetTokenExpires = new Date(Date.now() + 1000 * 60 * 15);
+
+        await user.save();
+
+        return res.status(status.OK).send(new ApiResponse(status.OK, {token, user}, "A reset password link is sent to your email"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            })
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: [],
+            })
+        }
+    }
+}
+
+// Conroller -> Reset Password: Resets the user's password using the token sent to their email.
+export const resetPassword = async (req: Request, res: Response) => {
+    try {
+        let { token } = req.query;
+
+        let {error, value} = validateResetPassword(req.body);
+
+        if (error) {
+            throw new ApiError(status.BAD_REQUEST, error.details[0]?.message || "Something is off with the password");
+        }
+
+        if (!token) {
+            throw new ApiError(status.BAD_REQUEST, "Token is required");
+        }
+
+        let { user_id } = await verifyPasswordResetToken(token as string);
+
+        if (!user_id) {
+            throw new ApiError(status.BAD_REQUEST, "Invalid or expired token");
+        }
+
+        let user = await userModel.findOne({
+            _id: user_id,
+            passwordResetToken: token as string,
+            passwordResetTokenExpires: { $gte: new Date(Date.now()) }
+        });
+
+        if (!user) {
+            throw new ApiError(status.NOT_FOUND, "Invalid or expired token");
+        }
+
+        user.password = value.newPassword;
+        user.passwordResetToken = null;
+        user.passwordResetTokenExpires = null;
+
+        await user.save();
+        
+        res.status(status.OK).send(new ApiResponse(status.OK, {user}, "Password reset successfully!"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
             });
         }
     }

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { changePassword, loginUser, logoutUser, refreshToken, registerUser, verifyUser } from "../controllers/auth.controller.js";
+import { changePassword, forgotPassword, loginUser, logoutUser, refreshToken, registerUser, resetPassword, verifyUser } from "../controllers/auth.controller.js";
 import { protect } from "../middlewares/auth.js";
 import { upload } from "../middlewares/multer.js";
 
@@ -11,5 +11,8 @@ authRouter.route("/verify-email").post(verifyUser);
 authRouter.route("/login").post(loginUser);
 authRouter.route("/refreshToken").post(refreshToken);
 authRouter.route("/change-password").post(protect, changePassword);
+
+authRouter.route("/forgot-password").post(forgotPassword);
+authRouter.route("/reset-password").post(resetPassword);
 
 export default authRouter;

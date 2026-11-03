@@ -80,3 +80,26 @@ export const updateBio = async (req: Request, res: Response) => {
         }
     }
 }
+
+// Controller -> Update ProfileImage
+export const updateProfileImage = async (req: Request, res: Response) => {
+    try {
+
+        res.status(status.OK).send(new ApiResponse(status.OK, req.file, "User profile image updated successfully"));
+
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal Server Error",
+                error: [],
+            });
+        }
+    }
+}

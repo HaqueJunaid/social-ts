@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { validateUserLogin, validateUserRegister } from "../utils/JoiValidations.js";
+import { validateChangePassword, validateUserLogin, validateUserRegister } from "../utils/JoiValidations.js";
 import ApiError from "../utils/ApiError.js";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
@@ -319,6 +319,55 @@ export const refreshToken = async (req: Request, res: Response) => {
                 message: "Internal Server Error",
                 error: []
             })
+        }
+    }
+}
+
+// Controller -> Change Password
+export const changePassword = async (req: Request, res: Response) => { 
+    try {
+
+        let {error, value} = validateChangePassword(req.body);
+
+        console.log(error);
+        if (error) {
+            throw new ApiError(status.BAD_REQUEST, error.details[0]?.message);
+        }
+
+        if (!req.user) {
+            throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
+        }
+
+        let user = await userModel.findById(req.user?.id);
+
+        if (!user) {
+            throw new ApiError(status.NOT_FOUND, "User not found"); 
+        }
+
+        const isOldPasswordMatched = await user.comparePassword(value.oldPassword);
+
+        if (!isOldPasswordMatched) {
+            throw new ApiError(status.BAD_REQUEST, "Old password is incorrect");
+        }
+
+        user.password = value.newPassword;
+        await user.save();
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "Password changed successfully!"));
+
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal Server Error",
+                errors: []
+            });
         }
     }
 }

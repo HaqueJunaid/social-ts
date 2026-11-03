@@ -2,21 +2,29 @@ import Joi from "joi";
 import { IUser } from "../types/index.js";
 
 // Schemas
-const userRegisterSchema: Joi.ObjectSchema<IUser> = Joi.object({
+const userRegisterSchema = Joi.object({
     username: Joi.string().alphanum().min(6),
     email: Joi.string().email().required(),
     password: Joi.string().alphanum().min(6).required(),
     profileImage: Joi.string().uri().optional()
 })
 
-const userLoginSchema: Joi.ObjectSchema<IUser> = Joi.object({
+const userLoginSchema = Joi.object({
     username: Joi.string().alphanum().min(6),
     email: Joi.string().email().required(),
     password: Joi.string().alphanum().min(6).required()
 })
 
-const bioSchema: Joi.ObjectSchema<string> = Joi.object({
+const bioSchema = Joi.object({
     bio: Joi.string().min(6).trim().optional()
+});
+
+const changePasswordSchema = Joi.object({
+    oldPassword: Joi.string().alphanum().min(6).required(),
+    newPassword: Joi.string().alphanum().min(6).required(),
+    confirmPassword: Joi.string().alphanum().min(6).required().valid(Joi.ref('newPassword')).messages({
+        'any.only': 'Confirm password must match new password'
+    })
 });
 
 // Validator
@@ -33,4 +41,10 @@ export const validateUserLogin = (body: IUser) => {
 export const validateBio = (body: {bio: string}) => {
     const { error, value } = bioSchema.validate(body);
     return {error, value};
+}
+
+export const validateChangePassword = (body: { oldPassword: string; newPassword: string; confirmPassword: string }) => {
+    const { error, value } = changePasswordSchema.validate(body);
+    console.log({error, value})
+    return { error, value };
 }

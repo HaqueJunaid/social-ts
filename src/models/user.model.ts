@@ -1,5 +1,5 @@
 import {Model, Schema, model} from "mongoose";
-import { IUser, IUserDocument } from "../types/index.js";
+import { IUserDocument } from "../types/index.js";
 import bcrypt from "bcrypt";
 
 const userSchema = new Schema<IUserDocument, Model<IUserDocument>>({

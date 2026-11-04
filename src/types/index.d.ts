@@ -28,8 +28,20 @@ export interface IUser {
     refreshTokenExpires: Date | null,
     tokenVersion: number,
     passwordResetToken: string | null,
-    passwordResetTokenExpires: date | null
+    passwordResetTokenExpires: Date | null,
+    posts?: mongoose.Types.ObjectId[] | string[] | null, 
 }
+
+export interface IPost {
+    postImage?: string | null,
+    postCaption: string,
+    postUserTags?: string[] | mongoose.Types.ObjectId[] | null,
+    owner: mongoose.Types.ObjectId | string,
+    likes: mongoose.Types.ObjectId[] | string[],
+    comments: mongoose.Types.ObjectId[] | string[]
+}
+
+export interface IPostDocument extends IPost, Document {};
 
 export interface IUserMethods {
     comparePassword: (password: string) => Promise<boolean>

@@ -34,6 +34,11 @@ const resetPasswordSchema = Joi.object({
     })
 });
 
+const postCreationSchema = Joi.object({
+    postImage: Joi.string().trim().optional(),
+    postCaption: Joi.string().trim().required()
+})
+
 // Validator
 export const validateUserRegister = (body: IUser) => {
     const { error, value } = userRegisterSchema.validate(body);
@@ -58,5 +63,10 @@ export const validateChangePassword = (body: { oldPassword: string; newPassword:
 
 export const validateResetPassword = (body: { newPassword: string; confirmPassword: string }) => {
     const { error, value } = resetPasswordSchema.validate(body);
+    return { error, value };
+}
+
+export const validatePostCreation = (body: { postCaption: string, postImage: string}) => {
+    const { error, value } = postCreationSchema.validate(body);
     return { error, value };
 }

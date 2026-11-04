@@ -4,6 +4,7 @@ import {status} from "http-status";
 import authRouter from "./routes/auth.router.js";
 import userRouter from "./routes/user.router.js";
 import { errorHandler } from "./middlewares/error.js";
+import postRouter from "./routes/post.router.js";
 
 // Express instance
 const app: Application = express();
@@ -22,6 +23,7 @@ app.get("/api/health", (req:Request, res:Response) => {
 // Routes -> All
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
+app.use("/api/post", postRouter);
 
 app.use(errorHandler);
 

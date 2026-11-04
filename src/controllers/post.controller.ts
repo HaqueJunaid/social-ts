@@ -100,3 +100,32 @@ export const getAllPostsByUser = async (req: Request, res: Response) => {
         }
     }
 }
+
+// Controller -> Get self post
+export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => {
+    try {
+        let userId = req.user?.id;
+
+        let posts = await postModel.find({owner: userId});
+
+        if (!posts) {
+            throw new ApiError(status.UNAUTHORIZED, "Invalid user id!");
+        } 
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {posts}, "Posts found successfully"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: true,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: true,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}

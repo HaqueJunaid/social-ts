@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createPost, getAllPosts, getAllPostsByUser } from "../controllers/post.controller.js";
+import { createPost, getAllPosts, getAllPostsByUser, getAllPostsOfLoggedInUser } from "../controllers/post.controller.js";
 import { protect } from "../middlewares/auth.js";
 
 const postRouter = Router();

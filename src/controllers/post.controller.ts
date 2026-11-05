@@ -5,6 +5,7 @@ import ApiResponse from "../utils/ApiResponse.js";
 import { validatePostCreation } from "../utils/JoiValidations.js";
 import userModel from "../models/user.model.js";
 import { postModel } from "../models/post.model.js";
+import { likeModel } from "../models/like.model.js";
 
 // Contoller -> Get all posts
 export const getAllPosts = async (req: Request, res: Response) => {
@@ -101,7 +102,7 @@ export const getAllPostsByUser = async (req: Request, res: Response) => {
     }
 }
 
-// Controller -> Get self post
+// Controller -> Get Self Post
 export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => {
     try {
         let userId = req.user?.id;
@@ -123,6 +124,58 @@ export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => 
         } else {
             return res.status(500).json({
                 success: true,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}
+
+// Controller -> Like Post
+export const likePost = async (req: Request, res: Response) => {
+    try {
+
+        let {postId} = req.params;
+        if (!postId) {
+            throw new ApiError(status.BAD_REQUEST, "Post id is required");
+        }
+
+        let post = await postModel.findById(postId);
+
+        if (!post) {
+            throw new ApiError(status.NOT_FOUND, "Post not found");
+        }
+
+        let isAlreadyLiked = await likeModel.findOne({post: post._id, owner: req.user?.id});
+
+        if (isAlreadyLiked) {
+            post.likes -= 1;
+            await post.save();
+
+            await likeModel.deleteOne({post: isAlreadyLiked.post, owner: isAlreadyLiked.owner});
+
+            return res.status(status.OK).send(new ApiResponse(status.OK, {}, "Post deliked successfully"));
+        }
+
+        let like = await likeModel.create({
+            post: post._id,
+            owner: req.user?.id
+        })
+
+        post.likes += 1;
+        await post.save();
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {post, like}, "Liked successfully"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(status.OK).json({
+                success: false,
+                message: error.statusCode,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
                 message: "Internal server error",
                 error: []
             });

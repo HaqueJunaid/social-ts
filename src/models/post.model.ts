@@ -16,7 +16,11 @@ const postSchema = new Schema<IPostDocument>({
         type: Schema.Types.ObjectId,
         ref: "user",
         required: [true, "Post owner is required"]
+    },
+    likes: {
+        type: Number,
+        default: 0,
     }
-}, {timestamps: true})
+}, {timestamps: true});
 
 export const postModel = model<IPostDocument>("post", postSchema);

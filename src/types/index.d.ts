@@ -29,7 +29,6 @@ export interface IUser {
     tokenVersion: number,
     passwordResetToken: string | null,
     passwordResetTokenExpires: Date | null,
-    posts?: mongoose.Types.ObjectId[] | string[] | null, 
 }
 
 export interface IPost {
@@ -37,11 +36,17 @@ export interface IPost {
     postCaption: string,
     postUserTags?: string[] | mongoose.Types.ObjectId[] | null,
     owner: mongoose.Types.ObjectId | string,
-    likes: mongoose.Types.ObjectId[] | string[],
-    comments: mongoose.Types.ObjectId[] | string[]
+    likes: number,
 }
 
 export interface IPostDocument extends IPost, Document {};
+
+export interface ILike {
+    owner: mongoose.Types.ObjectId | null,
+    post: mongoose.Types.ObjectId | null
+}
+
+export interface ILikeDocument extends ILike, Document {};
 
 export interface IUserMethods {
     comparePassword: (password: string) => Promise<boolean>

@@ -152,9 +152,11 @@ export const likePost = async (req: Request, res: Response) => {
             post.likes -= 1;
             await post.save();
 
-            await likeModel.deleteOne({post: isAlreadyLiked.post, owner: isAlreadyLiked.owner});
+            let liked = await likeModel.findOne({post: isAlreadyLiked.post, owner: isAlreadyLiked.owner});
 
-            return res.status(status.OK).send(new ApiResponse(status.OK, {}, "Post deliked successfully"));
+            await likeModel.findOneAndDelete({post: isAlreadyLiked.post, owner: isAlreadyLiked.owner});
+            
+            return res.status(status.OK).send(new ApiResponse(status.OK, {isAlreadyLiked, liked}, "Post deliked successfully"));
         }
 
         let like = await likeModel.create({

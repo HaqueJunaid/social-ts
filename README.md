@@ -84,24 +84,24 @@ Email verification and password-reset links currently point to local URLs. Their
 
 | Method | Path | Authorization | Request | Purpose |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/user/` | Required | None | Fetch the current user's profile. |
-| `GET` | `/api/user/posts` | Required | None | List the current user's posts. |
+| `GET` | `/api/user/` | Required | None | Fetch the current user's profile; the user document is returned directly in `data`. |
+| `GET` | `/api/user/posts` | Required | None | List the current user's posts; the posts array is returned directly in `data`. |
 | `PUT` | `/api/user/updateBio` | Required | JSON: `{ "bio": "A short bio" }` | Update the current user's bio. If supplied, bio must contain at least 6 characters. |
 | `PUT` | `/api/user/updateProfileImage` | Required | `multipart/form-data`: file field `newProfileImage` | Upload a profile image. The current controller returns the uploaded file details but does not save the image URL to the user record. |
+| `GET` | `/api/user/:userId` | None | URL parameter `userId`; no body | List posts for the specified user; the posts array is returned directly in `data`. |
 
 ### Posts — `/api/post`
 
 | Method | Path | Authorization | Request | Purpose |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/post/` | None | None | List all posts with owner username, bio, profile image, post image, caption, timestamps, like count, and total post count. No pagination is implemented. |
-| `POST` | `/api/post/` | Required | `multipart/form-data`: required text field `postCaption`; optional file field `postImage` | Create a post for the signed-in user. Uploaded images are stored in Cloudinary. |
-| `GET` | `/api/post/:userId` | None | URL parameter `userId`; no body | List posts for the specified user. |
-| `POST` | `/api/post/like/:postId` | Required | URL parameter `postId`; no body | Toggle the signed-in user's like on the post (like/unlike). |
-| `POST` | `/api/post/comment/:postId` | Required | URL parameter `postId`; JSON: `{ "comment": "Nice post!" }` | Add a comment to an existing post as the signed-in user. A non-empty `comment` is required. |
+| `GET` | `/api/post/` | None | None | List all posts with owner username, bio, profile image, post image, caption, timestamps, and like count, plus the total count. `data` is an array containing one object with `posts` and `totalPosts`. No pagination is implemented. |
+| `POST` | `/api/post/` | Required | `multipart/form-data`: required text field `postCaption`; optional file field `postImage` | Create a post for the signed-in user. Uploaded images are stored in Cloudinary; the created post is returned directly in `data`. |
+| `POST` | `/api/post/like/:postId` | Required | URL parameter `postId`; no body | Toggle the signed-in user's like on the post (like/unlike). Liking returns empty `data`; unliking returns the previous like record(s) in `data`. |
+| `POST` | `/api/post/comment/:postId` | Required | URL parameter `postId`; JSON: `{ "comment": "Nice post!" }` | Add a comment to an existing post as the signed-in user. A non-empty `comment` is required; success returns empty `data`. |
 
-Post captions are required and trimmed. Post image uploads accept JPG/JPEG and PNG up to 2 MB. A user's post list may be empty.
+Post captions are required and trimmed. Post image uploads accept JPG/JPEG and PNG up to 2 MB. User post lists may be empty.
 
-Comment requests return `200 OK` with the created comment in `data.newComment`. Comments are trimmed and stored with their owner, post, and timestamps.
+Comment requests return `200 OK`. The comment is stored with its owner, post, and timestamps, but the response does not include the created comment.
 
 ## Examples
 
@@ -142,4 +142,10 @@ curl -X POST http://localhost:3000/api/post/comment/<post-id> \
   -H "Authorization: Bearer <access-token>" \
   -H "Content-Type: application/json" \
   -d "{\"comment\":\"Nice post!\"}"
+```
+
+List a user's posts:
+
+```sh
+curl http://localhost:3000/api/user/<user-id>
 ```

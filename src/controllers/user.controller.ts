@@ -4,6 +4,7 @@ import status from "http-status";
 import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import { validateBio } from "../utils/JoiValidations.js";
+import { postModel } from "../models/post.model.js";
 
 // Controller -> Get User
 export const getUser = async (req: Request, res: Response) => {
@@ -19,7 +20,7 @@ export const getUser = async (req: Request, res: Response) => {
             throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, { user }, "User fetched successfully"));
+        res.status(status.OK).send(new ApiResponse(status.OK, user, "User fetched successfully"));
 
     } catch (error) {
         if (error instanceof ApiError) {
@@ -99,6 +100,37 @@ export const updateProfileImage = async (req: Request, res: Response) => {
                 success: false,
                 message: "Internal Server Error",
                 error: [],
+            });
+        }
+    }
+}
+
+// Controller -> Get All Posts By User
+export const getAllPostsOfUser = async (req: Request, res: Response) => {
+    try {
+        let { userId } = req.params;
+        if (!userId) {
+            throw new ApiError(status.BAD_REQUEST, "User id is required");
+        }
+
+        let posts = await postModel.find({ owner: userId }).select("-owner");
+        if (!posts) {
+            throw new ApiError(status.BAD_REQUEST, "Invalid user id");
+        }
+
+        res.status(status.OK).send(new ApiResponse(status.OK, posts, "Posts found successfully"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(status.OK).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
             });
         }
     }

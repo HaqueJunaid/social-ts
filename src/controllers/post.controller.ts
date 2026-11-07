@@ -26,33 +26,44 @@ export const getAllPosts = async (req: Request, res: Response) => {
                 $unwind: "$owner"
             },
             {
-                $setWindowFields: {
-                    output: {
-                        totalPosts: {
-                            $count: {}
+                $facet: {
+                    posts: [
+                        {
+                            $project: {
+                                postImage: 1,
+                                postCaption: 1,
+                                createdAt: 1,
+                                updatedAt: 1,
+                                likes: 1,
+                                owner: {
+                                    username: "$owner.username",
+                                    bio: "$owner.bio",
+                                    profileImage: "$owner.profileImage"
+                                }
+                            }
                         }
-                    }
+                    ],
+                    totalPosts: [
+                        {
+                            $count: "count"
+                        }
+                    ]
                 }
             },
             {
                 $project: {
-                    postImage: 1,
-                    postCaption: 1,
-                    createdAt: 1,
-                    updatedAt: 1,
-                    likes: 1,
-                    totalPosts: 1,
-
-                    owner: {
-                        username: "$owner.username",
-                        bio: "$owner.bio",
-                        profileImage: "$owner.profileImage"
+                    posts: 1,
+                    totalPosts: {
+                        $ifNull: [
+                            { $arrayElemAt: ["$totalPosts.count", 0] },
+                            0
+                        ]
                     }
                 }
             }
         ]);
 
-        res.status(status.OK).send(new ApiResponse(status.OK, { posts }, "All Post"));
+        res.status(status.OK).send(new ApiResponse(status.OK, posts, "All Post"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -95,7 +106,7 @@ export const createPost = async (req: Request, res: Response) => {
 
         await post.save();
 
-        res.status(status.CREATED).send(new ApiResponse(status.CREATED, { post }, "Post created successfully!"));
+        res.status(status.CREATED).send(new ApiResponse(status.CREATED, post, "Post created successfully!"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -113,37 +124,6 @@ export const createPost = async (req: Request, res: Response) => {
     }
 }
 
-// Controller -> Get All Posts By User
-export const getAllPostsOfUser = async (req: Request, res: Response) => {
-    try {
-        let { userId } = req.params;
-        if (!userId) {
-            throw new ApiError(status.BAD_REQUEST, "User id is required");
-        }
-
-        let posts = await postModel.find({ owner: userId }).select("-owner");
-        if (!posts) {
-            throw new ApiError(status.BAD_REQUEST, "Invalid user id");
-        }
-
-        res.status(status.OK).send(new ApiResponse(status.OK, { posts }, "Posts found successfully"));
-    } catch (error: unknown) {
-        if (error instanceof ApiError) {
-            return res.status(status.OK).json({
-                success: false,
-                message: error.message,
-                error: error.error
-            });
-        } else {
-            return res.status(500).json({
-                success: false,
-                message: "Internal server error",
-                error: []
-            });
-        }
-    }
-}
-
 // Controller -> Get Self Post
 export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => {
     try {
@@ -155,7 +135,7 @@ export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => 
             throw new ApiError(status.UNAUTHORIZED, "Invalid user id!");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, { posts }, "Posts found successfully"));
+        res.status(status.OK).send(new ApiResponse(status.OK, posts, "Posts found successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -209,7 +189,7 @@ export const likePost = async (req: Request, res: Response) => {
         post.likes += 1;
         await post.save();
 
-        res.status(status.OK).send(new ApiResponse(status.OK, { post, like }, "Liked successfully"));
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "Liked successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(status.OK).json({
@@ -230,8 +210,8 @@ export const likePost = async (req: Request, res: Response) => {
 // Controller -> Comment on Post
 export const commentOnPost = async (req: Request, res: Response) => {
     try {
-        const {postId} = req.params
-        const {comment} = req.body;
+        const { postId } = req.params
+        const { comment } = req.body;
 
         if (!postId) {
             throw new ApiError(status.BAD_REQUEST, "Post id is required");
@@ -258,7 +238,7 @@ export const commentOnPost = async (req: Request, res: Response) => {
             throw new ApiError(status.INTERNAL_SERVER_ERROR, "Something went wrong while commenting! Please try again");
         }
 
-        return res.status(status.OK).send(new ApiResponse(status.OK, {newComment}, "Commented on post successfully"))
+        return res.status(status.OK).send(new ApiResponse(status.OK, {}, "Commented on post successfully"))
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({

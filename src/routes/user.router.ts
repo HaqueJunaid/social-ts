@@ -1,6 +1,6 @@
 import {Router} from "express";
 import { protect } from "../middlewares/auth.js";
-import { getUser, updateBio, updateProfileImage } from "../controllers/user.controller.js";
+import { getAllPostsOfUser, getUser, updateBio, updateProfileImage } from "../controllers/user.controller.js";
 import { upload } from "../middlewares/multer.js";
 import { getAllPostsOfLoggedInUser } from "../controllers/post.controller.js";
 
@@ -10,5 +10,6 @@ userRouter.route("/").get(protect, getUser);
 userRouter.route("/posts").get(protect, getAllPostsOfLoggedInUser);
 userRouter.route("/updateBio").put(protect, updateBio);
 userRouter.route("/updateProfileImage").put(protect, upload.single("newProfileImage"), updateProfileImage);
+userRouter.route("/:userId").get(getAllPostsOfUser);
 
 export default userRouter;

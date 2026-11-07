@@ -294,9 +294,6 @@ export const refreshToken = async (req: Request, res: Response) => {
             throw new ApiError(status.UNAUTHORIZED, "Refresh token expired or invalid");
         }
 
-        console.log("Cookie: " + refreshToken);
-        console.log("User token: " + user.refreshToken);
-
         user.tokenVersion += 1;
 
         await user.save();

@@ -57,7 +57,6 @@ export const validateBio = (body: {bio: string}) => {
 
 export const validateChangePassword = (body: { oldPassword: string; newPassword: string; confirmPassword: string }) => {
     const { error, value } = changePasswordSchema.validate(body);
-    console.log({error, value})
     return { error, value };
 }
 

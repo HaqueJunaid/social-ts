@@ -252,8 +252,6 @@ export const commentOnPost = async (req: Request, res: Response) => {
             post: post._id
         })
 
-        console.log(newComment)
-
         await newComment.save();
 
         if (!newComment) {

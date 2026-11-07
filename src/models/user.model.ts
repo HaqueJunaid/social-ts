@@ -77,5 +77,5 @@ userSchema.methods.comparePassword = async function (password: string) {
     return await bcrypt.compare(password, this.password);
 }
 
-const userModel = model("user", userSchema);
+const userModel = model<IUserDocument>("user", userSchema);
 export default userModel;

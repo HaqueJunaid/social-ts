@@ -48,6 +48,14 @@ export interface ILike {
 
 export interface ILikeDocument extends ILike, Document {};
 
+export interface IComment {
+    comment: string,
+    owner: mongoose.Types.ObjectId | null,
+    post: mongoose.Types.ObjectId | null
+}
+
+export interface ICommentDocument extends IComment, Document {};
+
 export interface IUserMethods {
     comparePassword: (password: string) => Promise<boolean>
 }

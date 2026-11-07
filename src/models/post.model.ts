@@ -15,7 +15,7 @@ const postSchema = new Schema<IPostDocument>({
     owner: {
         type: Schema.Types.ObjectId,
         ref: "user",
-        required: [true, "Post owner is required"]
+        required: [true, "User id is required"]
     },
     likes: {
         type: Number,

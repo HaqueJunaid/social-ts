@@ -1,7 +1,7 @@
 import { Schema, model } from "mongoose";
 import { ILikeDocument } from "../types/index.js";
 
-let likeSchema = new Schema({
+let likeSchema = new Schema<ILikeDocument>({
     owner: {
         type: Schema.Types.ObjectId,
         ref: "Users",

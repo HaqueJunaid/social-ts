@@ -1,0 +1,145 @@
+# Social API backend
+
+Express and TypeScript backend for account authentication, user profiles, posts, and likes. It uses MongoDB, SMTP email, and Cloudinary for uploaded images.
+
+## Run locally
+
+### Requirements
+
+- Node.js and npm
+- MongoDB (local or hosted)
+- Cloudinary account (for image uploads)
+- SMTP credentials (Gmail SMTP is configured in this project; use a Gmail app password)
+
+### Install and configure
+
+From the project directory:
+
+```sh
+npm install
+```
+
+Create a `.env` file in the project root:
+
+```env
+PORT=3000
+MONGO_URI=mongodb://127.0.0.1:27017/
+DB_NAME=social
+
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-gmail-app-password
+
+JWT_SECRET_BASE=replace-with-a-long-random-secret
+JWT_ACCESS_SECRET=replace-with-a-different-long-random-secret
+JWT_REFRESH_SECRET=replace-with-another-long-random-secret
+
+CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
+CLOUDINARY_API_KEY=your-cloudinary-api-key
+CLOUDINARY_API_SECRET=your-cloudinary-api-secret
+```
+
+The database connection is built by concatenating `MONGO_URI` and `DB_NAME`; include a trailing slash in `MONGO_URI` as shown. Set all JWT secrets explicitly. The source has fallback access/refresh secrets, which are not suitable for real use. `.env` is ignored by Git; do not commit credentials.
+
+Start the development server (TypeScript watch mode):
+
+```sh
+npm run dev
+```
+
+The API listens at `http://localhost:<PORT>`. The project currently defines only the `dev` npm script; it does not define build or test scripts.
+
+## API conventions
+
+- Base URL for local development: `http://localhost:3000` (change the port to match `PORT`).
+- JSON request bodies use `Content-Type: application/json`. The server also parses URL-encoded bodies.
+- Image endpoints use `multipart/form-data`. Images must be JPG/JPEG or PNG and are limited to 2 MB.
+- Protected routes accept an access token in `Authorization: Bearer <access-token>` or an `accessToken` cookie. Login and successful repeated registration return the access token in the response body. The refresh token is set as an HTTP-only `refreshToken` cookie.
+- The access token expires after 15 minutes; the refresh token expires after 7 days.
+- Most successful responses use `{ success, statusCode, message, data }`. Error response shapes vary by controller and middleware.
+
+## Routes
+
+### Health
+
+| Method | Path | Authorization | Body | Purpose |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/health` | None | None | Returns a server-up message. |
+
+### Authentication — `/api/auth`
+
+| Method | Path | Authorization | Request | Purpose |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/auth/` | None | `multipart/form-data`: `email` and `password` required; optional `username` and `profileImage` file | Register. Sends a verification email. Username, if supplied, must be alphanumeric and at least 6 characters; password must be alphanumeric and at least 6 characters. If the account is already verified, this route instead logs in and returns an access token. |
+| `POST` | `/api/auth/verify-email?token=<token>` | None | Query parameter `token`; no body required | Verify the email address. Use the token from the email. |
+| `POST` | `/api/auth/login` | None | JSON: `{ "email": "person@example.com", "password": "secret123" }` | Log in; returns an access token and sets the refresh-token cookie. |
+| `GET` | `/api/auth/logout` | Required | None | Logs out and invalidates the current token version. |
+| `POST` | `/api/auth/refreshToken` | Refresh-token cookie required | No body; send the `refreshToken` cookie | Returns a new access token. |
+| `POST` | `/api/auth/change-password` | Required | JSON: `{ "oldPassword": "old123", "newPassword": "new123", "confirmPassword": "new123" }` | Changes the signed-in user's password. Passwords must be alphanumeric and at least 6 characters; confirmation must match. |
+| `POST` | `/api/auth/forgot-password` | None | JSON: `{ "email": "person@example.com" }` | Sends a password-reset email. |
+| `POST` | `/api/auth/reset-password?token=<token>` | None | Query parameter `token`; JSON: `{ "newPassword": "new123", "confirmPassword": "new123" }` | Resets the password using the emailed token. Passwords must be alphanumeric and at least 6 characters; confirmation must match. |
+
+Email verification and password-reset links currently point to local URLs. Their API handlers are `POST` routes, although opening the links in a browser sends `GET`; submit the token to the documented `POST` endpoint from an API client.
+
+### Users — `/api/user`
+
+| Method | Path | Authorization | Request | Purpose |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/user/` | Required | None | Fetch the current user's profile. |
+| `GET` | `/api/user/posts` | Required | None | List the current user's posts. |
+| `PUT` | `/api/user/updateBio` | Required | JSON: `{ "bio": "A short bio" }` | Update the current user's bio. If supplied, bio must contain at least 6 characters. |
+| `PUT` | `/api/user/updateProfileImage` | Required | `multipart/form-data`: file field `newProfileImage` | Upload a profile image. The current controller returns the uploaded file details but does not save the image URL to the user record. |
+
+### Posts — `/api/post`
+
+| Method | Path | Authorization | Request | Purpose |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/post/` | None | None | List all posts with owner username, bio, profile image, post image, caption, timestamps, like count, and total post count. No pagination is implemented. |
+| `POST` | `/api/post/` | Required | `multipart/form-data`: required text field `postCaption`; optional file field `postImage` | Create a post for the signed-in user. Uploaded images are stored in Cloudinary. |
+| `GET` | `/api/post/:userId` | None | URL parameter `userId`; no body | List posts for the specified user. |
+| `POST` | `/api/post/like/:postId` | Required | URL parameter `postId`; no body | Toggle the signed-in user's like on the post (like/unlike). |
+| `POST` | `/api/post/comment/:postId` | Required | URL parameter `postId`; JSON: `{ "comment": "Nice post!" }` | Add a comment to an existing post as the signed-in user. A non-empty `comment` is required. |
+
+Post captions are required and trimmed. Post image uploads accept JPG/JPEG and PNG up to 2 MB. A user's post list may be empty.
+
+Comment requests return `200 OK` with the created comment in `data.newComment`. Comments are trimmed and stored with their owner, post, and timestamps.
+
+## Examples
+
+Register with multipart text fields and an optional profile image:
+
+```sh
+curl -X POST http://localhost:3000/api/auth/ \
+  -F "email=person@example.com" \
+  -F "password=secret123" \
+  -F "username=person01" \
+  -F "profileImage=@./profile.jpg"
+```
+
+Log in, then use the returned access token for a protected route:
+
+```sh
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"person@example.com\",\"password\":\"secret123\"}"
+
+curl http://localhost:3000/api/user/ \
+  -H "Authorization: Bearer <access-token>"
+```
+
+Create a post:
+
+```sh
+curl -X POST http://localhost:3000/api/post/ \
+  -H "Authorization: Bearer <access-token>" \
+  -F "postCaption=Hello world" \
+  -F "postImage=@./photo.jpg"
+```
+
+Comment on a post:
+
+```sh
+curl -X POST http://localhost:3000/api/post/comment/<post-id> \
+  -H "Authorization: Bearer <access-token>" \
+  -H "Content-Type: application/json" \
+  -d "{\"comment\":\"Nice post!\"}"
+```

@@ -56,6 +56,13 @@ export interface IComment {
 
 export interface ICommentDocument extends IComment, Document {};
 
+export interface IFollow {
+    follower: mongoose.Types.ObjectId,
+    following: mongoose.Types.ObjectId
+}
+
+export interface IFollowDocument extends IFollow, Document {};
+
 export interface IUserMethods {
     comparePassword: (password: string) => Promise<boolean>
 }

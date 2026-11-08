@@ -5,6 +5,8 @@ import userModel from "../models/user.model.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import { validateBio } from "../utils/JoiValidations.js";
 import { postModel } from "../models/post.model.js";
+import mongoose from "mongoose";
+import followModel from "../models/follow.model.js";
 
 // Controller -> Get User
 export const getUser = async (req: Request, res: Response) => {
@@ -43,7 +45,7 @@ export const getUser = async (req: Request, res: Response) => {
 export const updateBio = async (req: Request, res: Response) => {
     try {
 
-        const {error, value} = validateBio(req.body);
+        const { error, value } = validateBio(req.body);
 
         if (error) {
             throw new ApiError(status.BAD_REQUEST, error?.message || "Something is off with bio");
@@ -133,5 +135,142 @@ export const getAllPostsOfUser = async (req: Request, res: Response) => {
                 error: []
             });
         }
+    }
+}
+
+// Controller -> Follow user
+export const followUser = async (req: Request, res: Response) => {
+
+    const session = await mongoose.startSession();
+
+    try {
+
+        const followerId = req.user?.id;
+        const { followingId } = req.params;
+
+        if (!followerId) {
+            throw new ApiError(status.BAD_REQUEST, "User's id is required whom you wan't to follow");
+        }
+
+        if (!mongoose.isValidObjectId(followingId)) {
+            throw new ApiError(status.BAD_REQUEST, "Invalid user id");
+        }
+
+        if (followerId.toString() === followingId) {
+            throw new ApiError(status.BAD_REQUEST, "You cannot follow yourself");
+        }
+
+        let alreadyFollowing = false;
+
+        await session.withTransaction(async () => {
+            // Checks wheather the target exists or not
+            const targetUser = await userModel.findById(followingId).session(session);
+            if (!targetUser) {
+                throw new ApiError(status.NOT_FOUND, "User not found");
+            }
+
+            // Check existing relationship
+            const existingFollow = await followModel.findOne({
+                follower: followerId,
+                following: followingId
+            }).session(session);
+
+            if (existingFollow) {
+                alreadyFollowing = true;
+                return;
+            }
+
+            // Create new follow realtionsip
+            await followModel.create(
+                [{
+                    follower: followerId,
+                    following: followingId
+                }],
+                { session }
+            )
+        });
+
+        await session.commitTransaction();
+
+        if (alreadyFollowing) {
+            throw new ApiError(status.CONFLICT, "You are already following this user");
+        }
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User followed sucessfully"));
+    } catch (error: unknown) {
+        await session.abortTransaction();
+        if (error instanceof ApiError) {
+            return res.status(status.OK).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    } finally {
+        session.endSession();
+    }
+}
+
+// Contoller -> Unfollow user
+export const unfollowUser = async (req: Request, res: Response) => {
+    const session = await mongoose.startSession();
+    try {
+
+        const followerId = req.user?.id;
+        const {followingId} = req.params;
+
+        if (!followingId) {
+            throw new ApiError(status.BAD_REQUEST, "User's id is required whom you wan't to follow");
+        }
+
+        if (mongoose.isValidObjectId(followingId)) {
+            throw new ApiError(status.BAD_REQUEST, "Invalid user id");
+        }
+
+        if (followerId.toString() === followingId) {
+            throw new ApiError(status.BAD_REQUEST, "You can not unfollow yourself");
+        }
+
+        let notFollowing = false;
+
+        await session.withTransaction(async () => {
+            const result = await followModel.deleteOne({
+                follower: followerId,
+                following: followingId
+            }).session(session);
+
+            if (result.deletedCount === 0) {
+                notFollowing = true;
+            }
+        });
+
+        if (notFollowing) {
+            throw new ApiError(status.BAD_REQUEST, "You are not following this user")
+        }
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User unfollowd successfully"))
+    } catch (error) {
+        await session.abortTransaction();
+        if (error instanceof ApiError) {
+            return res.status(status.OK).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    } finally {
+        session.endSession();
     }
 }

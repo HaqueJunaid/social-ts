@@ -11,9 +11,8 @@ import commentModel from "../models/comment.model.js";
 // Contoller -> Get all posts
 export const getAllPosts = async (req: Request, res: Response) => {
     try {
-        // let posts = await postModel.find().populate("owner", "email bio profileImage");
-
         const posts = await postModel.aggregate([
+            // 1. Get post owner details
             {
                 $lookup: {
                     from: "users",
@@ -22,9 +21,23 @@ export const getAllPosts = async (req: Request, res: Response) => {
                     as: "owner"
                 }
             },
+
+            // 2. Convert owner array into object
             {
                 $unwind: "$owner"
             },
+
+            // 3. Get all comments belonging to this post
+            {
+                $lookup: {
+                    from: "comments",
+                    localField: "_id",
+                    foreignField: "post",
+                    as: "comments"
+                }
+            },
+
+            // 4. Separate posts and total post count
             {
                 $facet: {
                     posts: [
@@ -35,14 +48,20 @@ export const getAllPosts = async (req: Request, res: Response) => {
                                 createdAt: 1,
                                 updatedAt: 1,
                                 likes: 1,
+
                                 owner: {
                                     username: "$owner.username",
                                     bio: "$owner.bio",
                                     profileImage: "$owner.profileImage"
+                                },
+
+                                totalComments: {
+                                    $size: "$comments"
                                 }
                             }
                         }
                     ],
+
                     totalPosts: [
                         {
                             $count: "count"
@@ -50,6 +69,8 @@ export const getAllPosts = async (req: Request, res: Response) => {
                     ]
                 }
             },
+
+            // 5. Format totalPosts
             {
                 $project: {
                     posts: 1,
@@ -244,6 +265,136 @@ export const commentOnPost = async (req: Request, res: Response) => {
             return res.status(error.statusCode).json({
                 success: true,
                 message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}
+
+// Contoller -> Edit/Update comment
+export const editComment = async (req: Request, res: Response) => {
+    try {
+        const { commentId } = req.params;
+        const {content} = req.body;
+        const userId = req.user?.id;
+
+        if (!commentId) {
+            throw new ApiError(status.BAD_REQUEST, "Comment id is required");
+        }
+        
+        console.log(content)
+        if (!content || content === "") {
+            throw new ApiError(status.BAD_REQUEST, "Comment is required and can't be empty");
+        }
+
+        const isCommentExistsWithId = await commentModel.findById(commentId);
+        if (!isCommentExistsWithId) {
+            throw new ApiError(status.NOT_FOUND, "Comment with this id dosen't exits");
+        }
+
+        const isCreatedBy = isCommentExistsWithId.owner == userId;
+        if (!isCreatedBy) {
+            throw new ApiError(status.UNAUTHORIZED, "Comment dosen't belongs to you");
+        }
+
+        const result = await commentModel.findOne({ _id: commentId, owner: userId });
+        if (!result) {
+            console.log(result);
+            throw new ApiError(status.INTERNAL_SERVER_ERROR, "Something went wrong while deleting the comment");
+        }
+
+        result.comment = content;
+        await result.save();
+
+        res.status(status.OK).send(new ApiResponse(status.OK, {}, "Comment updated successfully."))
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                message: error.message,
+                success: false,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}
+
+// Controller -> Delete Comment
+export const deleteComment = async (req: Request, res: Response) => {
+    try {
+        const { commentId } = req.params;
+        const userId = req.user?.id;
+
+        if (!commentId) {
+            throw new ApiError(status.BAD_REQUEST, "Comment id is required");
+        }
+
+        const isCommentExistsWithId = await commentModel.findById(commentId);
+        if (!isCommentExistsWithId) {
+            throw new ApiError(status.NOT_FOUND, "Comment with this id dosen't exits");
+        }
+
+        console.log({ isCommentExistsWithId, userId, commentId });
+
+        const isCreatedBy = isCommentExistsWithId.owner == userId;
+        if (!isCreatedBy) {
+            throw new ApiError(status.UNAUTHORIZED, "Comment dosen't belongs to you");
+        }
+
+        const result = await commentModel.findOneAndDelete({ _id: commentId, owner: userId });
+        if (!result) {
+            console.log(result);
+            throw new ApiError(status.INTERNAL_SERVER_ERROR, "Something went wrong whiledeleting the comment");
+        }
+
+        res.status(status.OK).send(new ApiResponse(status.OK, result, "Comment deleted successfully."))
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                message: error.message,
+                success: false,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}
+
+// Contoller -> Get all comments of the post
+export const getAllCommentOfPost = async (req: Request, res: Response) => {
+    try {
+        const {postId} = req.params;
+        if (!postId) {
+            throw new ApiError(status.BAD_REQUEST, "Post id is required");
+        }
+
+        const comments = await commentModel.find({post: postId}).select("-post").populate("owner", "username profileImage")
+        if (!comments) {
+            throw new ApiError(status.NOT_FOUND, "Unable to fetch comments");
+        }
+
+        res.status(status.OK).send(new ApiResponse(status.OK, comments, "Comments fetched successfully"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                message: error.message,
+                success: false,
                 error: error.error
             });
         } else {

@@ -100,6 +100,10 @@ Email verification and password-reset links currently point to local URLs. Their
 | `PUT` | `/api/user/updateBio` | Required | JSON: `{ "bio": "A short bio" }` | Update the current user's bio. If supplied, bio must contain at least 6 characters. |
 | `PUT` | `/api/user/updateProfileImage` | Required | `multipart/form-data`: file field `newProfileImage` | Upload a profile image. The current controller returns the uploaded file details but does not save the image URL to the user record. |
 | `GET` | `/api/user/:userId` | None | URL parameter `userId`; no body | List posts for the specified user; the posts array is returned directly in `data`. |
+| `POST` | `/api/user/follow/:followingId` | Required | URL parameter `followingId`; no body | Follow the specified user using the `followUser` controller. The target user must exist, and users cannot follow themselves or follow the same user twice. |
+| `DELETE` | `/api/user/follow/:followingId` | Required | URL parameter `followingId`; no body | Unfollow the specified user using the `unfollowUser` controller. The user must already be followed. |
+
+> **Follow controller note:** `unfollowUser` currently has an inverted MongoDB ObjectId check, so it rejects valid `followingId` values. Correct that check in the controller before relying on the unfollow endpoint.
 
 #### Posts · `/api/post`
 
@@ -182,4 +186,14 @@ curl -X DELETE http://localhost:3000/api/post/comment/<comment-id> \
 
 ```sh
 curl http://localhost:3000/api/user/<user-id>
+```
+
+### Follow or unfollow a user
+
+```sh
+curl -X POST http://localhost:3000/api/user/follow/<user-id> \
+  -H "Authorization: ******"
+
+curl -X DELETE http://localhost:3000/api/user/follow/<user-id> \
+  -H "Authorization: ******"
 ```

@@ -1,25 +1,34 @@
-# Social API backend
+# Social API Backend
 
-Express and TypeScript backend for account authentication, user profiles, posts, and likes. It uses MongoDB, SMTP email, and Cloudinary for uploaded images.
+An Express and TypeScript API for authentication, user profiles, posts, likes, and comments. The service uses MongoDB for persistence, SMTP for email, and Cloudinary for image uploads.
 
-## Run locally
+## Contents
 
-### Requirements
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [API reference](#api-reference)
+- [Examples](#examples)
+
+## Getting started
+
+### Prerequisites
 
 - Node.js and npm
 - MongoDB (local or hosted)
-- Cloudinary account (for image uploads)
-- SMTP credentials (Gmail SMTP is configured in this project; use a Gmail app password)
+- A Cloudinary account for image uploads
+- SMTP credentials (Gmail SMTP is configured; use a Gmail app password)
 
-### Install and configure
+### Install dependencies
 
-From the project directory:
+Run from the project root:
 
 ```sh
 npm install
 ```
 
-Create a `.env` file in the project root:
+## Configuration
+
+Create a `.env` file in the project root and provide the required service credentials:
 
 ```env
 PORT=3000
@@ -38,34 +47,36 @@ CLOUDINARY_API_KEY=your-cloudinary-api-key
 CLOUDINARY_API_SECRET=your-cloudinary-api-secret
 ```
 
-The database connection is built by concatenating `MONGO_URI` and `DB_NAME`; include a trailing slash in `MONGO_URI` as shown. Set all JWT secrets explicitly. The source has fallback access/refresh secrets, which are not suitable for real use. `.env` is ignored by Git; do not commit credentials.
+> **Security:** The database connection is formed by concatenating `MONGO_URI` and `DB_NAME`, so keep the trailing slash shown above. Set all JWT secrets explicitly; the source includes fallback access and refresh secrets that are not suitable for real use. `.env` is ignored by Git. Never commit credentials.
 
-Start the development server (TypeScript watch mode):
+### Start the server
+
+Start the development server in TypeScript watch mode:
 
 ```sh
 npm run dev
 ```
 
-The API listens at `http://localhost:<PORT>`. The project currently defines only the `dev` npm script; it does not define build or test scripts.
+The API is available at `http://localhost:<PORT>`. The project currently defines a `dev` script only; build and test scripts are not configured.
 
-## API conventions
+## API reference
 
-- Base URL for local development: `http://localhost:3000` (change the port to match `PORT`).
-- JSON request bodies use `Content-Type: application/json`. The server also parses URL-encoded bodies.
-- Image endpoints use `multipart/form-data`. Images must be JPG/JPEG or PNG and are limited to 2 MB.
 - Protected routes accept an access token in `Authorization: Bearer <access-token>` or an `accessToken` cookie. Login and successful repeated registration return the access token in the response body. The refresh token is set as an HTTP-only `refreshToken` cookie.
-- The access token expires after 15 minutes; the refresh token expires after 7 days.
-- Most successful responses use `{ success, statusCode, message, data }`. Error response shapes vary by controller and middleware.
+- **Base URL:** `http://localhost:3000` (adjust the port to match `PORT`).
+- **Request formats:** JSON requests use `Content-Type: application/json`. The server also parses URL-encoded bodies. Image uploads use `multipart/form-data`.
+- **Image uploads:** JPG/JPEG and PNG files are accepted up to 2 MB.
+- **Token lifetime:** Access tokens expire after 15 minutes; refresh tokens expire after 7 days.
+- **Responses:** Most successful responses use `{ success, statusCode, message, data }`. Error response shapes vary by controller and middleware.
 
-## Routes
+### Routes
 
-### Health
+#### Health
 
 | Method | Path | Authorization | Body | Purpose |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | None | None | Returns a server-up message. |
 
-### Authentication — `/api/auth`
+#### Authentication · `/api/auth`
 
 | Method | Path | Authorization | Request | Purpose |
 | --- | --- | --- | --- | --- |
@@ -80,7 +91,7 @@ The API listens at `http://localhost:<PORT>`. The project currently defines only
 
 Email verification and password-reset links currently point to local URLs. Their API handlers are `POST` routes, although opening the links in a browser sends `GET`; submit the token to the documented `POST` endpoint from an API client.
 
-### Users — `/api/user`
+#### Users · `/api/user`
 
 | Method | Path | Authorization | Request | Purpose |
 | --- | --- | --- | --- | --- |
@@ -90,22 +101,27 @@ Email verification and password-reset links currently point to local URLs. Their
 | `PUT` | `/api/user/updateProfileImage` | Required | `multipart/form-data`: file field `newProfileImage` | Upload a profile image. The current controller returns the uploaded file details but does not save the image URL to the user record. |
 | `GET` | `/api/user/:userId` | None | URL parameter `userId`; no body | List posts for the specified user; the posts array is returned directly in `data`. |
 
-### Posts — `/api/post`
+#### Posts · `/api/post`
 
 | Method | Path | Authorization | Request | Purpose |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/post/` | None | None | List all posts with owner username, bio, profile image, post image, caption, timestamps, and like count, plus the total count. `data` is an array containing one object with `posts` and `totalPosts`. No pagination is implemented. |
+| `GET` | `/api/post/` | None | None | List all posts with owner username, bio, profile image, post image, caption, likes, timestamps, and `totalComments`, plus the total count. `data` is an array containing one object with `posts` and `totalPosts`. No pagination is implemented. |
 | `POST` | `/api/post/` | Required | `multipart/form-data`: required text field `postCaption`; optional file field `postImage` | Create a post for the signed-in user. Uploaded images are stored in Cloudinary; the created post is returned directly in `data`. |
 | `POST` | `/api/post/like/:postId` | Required | URL parameter `postId`; no body | Toggle the signed-in user's like on the post (like/unlike). Liking returns empty `data`; unliking returns the previous like record(s) in `data`. |
 | `POST` | `/api/post/comment/:postId` | Required | URL parameter `postId`; JSON: `{ "comment": "Nice post!" }` | Add a comment to an existing post as the signed-in user. A non-empty `comment` is required; success returns empty `data`. |
+| `GET` | `/api/post/comment/:postId` | None | URL parameter `postId`; no body | List comments for the post, including each comment's owner username and profile image. The post reference is omitted from each returned comment. |
+| `PATCH` | `/api/post/comment/:commentId` | Required | URL parameter `commentId`; JSON: `{ "content": "Updated comment" }` | Edit a comment created by the signed-in user. A non-empty `content` is required; success returns empty `data`. |
+| `DELETE` | `/api/post/comment/:commentId` | Required | URL parameter `commentId`; no body | Delete a comment created by the signed-in user. Returns the deleted comment in `data`. |
 
 Post captions are required and trimmed. Post image uploads accept JPG/JPEG and PNG up to 2 MB. User post lists may be empty.
 
-Comment requests return `200 OK`. The comment is stored with its owner, post, and timestamps, but the response does not include the created comment.
+> **Comments:** Creation and editing require authentication. Only the comment owner can edit or delete a comment; retrieval is public. Comment requests return `200 OK`. New comments are stored with their owner, post, and timestamps, but the creation response does not include the created comment.
 
 ## Examples
 
-Register with multipart text fields and an optional profile image:
+The examples below use `localhost:3000`. Replace the token and resource ID placeholders with values from your environment.
+
+### Register
 
 ```sh
 curl -X POST http://localhost:3000/api/auth/ \
@@ -115,7 +131,7 @@ curl -X POST http://localhost:3000/api/auth/ \
   -F "profileImage=@./profile.jpg"
 ```
 
-Log in, then use the returned access token for a protected route:
+### Log in and access a protected route
 
 ```sh
 curl -X POST http://localhost:3000/api/auth/login \
@@ -126,7 +142,7 @@ curl http://localhost:3000/api/user/ \
   -H "Authorization: Bearer <access-token>"
 ```
 
-Create a post:
+### Create a post
 
 ```sh
 curl -X POST http://localhost:3000/api/post/ \
@@ -135,7 +151,7 @@ curl -X POST http://localhost:3000/api/post/ \
   -F "postImage=@./photo.jpg"
 ```
 
-Comment on a post:
+### Comment on a post
 
 ```sh
 curl -X POST http://localhost:3000/api/post/comment/<post-id> \
@@ -144,7 +160,25 @@ curl -X POST http://localhost:3000/api/post/comment/<post-id> \
   -d "{\"comment\":\"Nice post!\"}"
 ```
 
-List a user's posts:
+### Retrieve comments
+
+```sh
+curl http://localhost:3000/api/post/comment/<post-id>
+```
+
+### Edit or delete a comment
+
+```sh
+curl -X PATCH http://localhost:3000/api/post/comment/<comment-id> \
+  -H "Authorization: ******" \
+  -H "Content-Type: application/json" \
+  -d "{\"content\":\"Updated comment\"}"
+
+curl -X DELETE http://localhost:3000/api/post/comment/<comment-id> \
+  -H "Authorization: ******"
+```
+
+### List a user's posts
 
 ```sh
 curl http://localhost:3000/api/user/<user-id>

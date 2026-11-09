@@ -7,7 +7,7 @@ import ApiResponse from "../utils/ApiResponse.js";
 import { generateEmailVerifiactionToken, passwordResetToken, signAccessToken, signJwtTokens, verifyEmailVerificationToken, verifyPasswordResetToken, verifyRefreshToken } from "../utils/Token.js";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../utils/Mail.js";
 import { IUserDocument } from "../types/index.js";
-import { setCookie } from "../utils/setCookie.js";
+import { setAccessCookie, setRefreshCookie } from "../utils/setCookie.js";
 
 // Controller -> User Registration
 export const registerUser = async (req: Request, res: Response) => {
@@ -41,9 +41,10 @@ export const registerUser = async (req: Request, res: Response) => {
 
             await isExistingUser.save();
 
-            setCookie(res, accessToken, refreshToken);
+            setAccessCookie(res, accessToken);
+            setRefreshCookie(res, refreshToken);
 
-            return res.status(status.OK).send(new ApiResponse(status.OK, { accessToken }, "User with these credentials already exists, Logged in successfully!"))
+            return res.status(status.OK).json(new ApiResponse(status.OK, { accessToken }, "User with these credentials already exists, Logged in successfully!"))
         }
 
         // If user exists but is not verified, send verification email again and update the token and expiry in the database.
@@ -57,7 +58,7 @@ export const registerUser = async (req: Request, res: Response) => {
 
             await isExistingUser.save();
 
-            return res.status(status.OK).send(new ApiResponse(status.OK, { success: true }, "User already exists but not verified. Verification email sent again"));
+            return res.status(status.OK).json(new ApiResponse(status.OK, { success: true }, "User already exists but not verified. Verification email sent again"));
         }
 
         let newUser = new userModel({
@@ -82,7 +83,7 @@ export const registerUser = async (req: Request, res: Response) => {
 
         let user = await userModel.findById(newUser._id).select("-password -emailVerificationToken -emailVerificationTokenExpires");
 
-        res.status(status.OK).send(new ApiResponse(status.CREATED, { success: true, user }, "User registered successfully and verification email sent"));
+        res.status(status.OK).json(new ApiResponse(status.CREATED, { success: true, user }, "User registered successfully and verification email sent"));
 
     } catch (error: unknown) {
         if (error instanceof ApiError) {
@@ -135,9 +136,10 @@ export const verifyUser = async (req: Request, res: Response) => {
 
             await user.save();
 
-            setCookie(res, accessToken, refreshToken);
+            setRefreshCookie(res, refreshToken);
+            setAccessCookie(res, accessToken);
 
-            return res.status(status.OK).send(new ApiResponse(status.OK, { accessToken }, "User already verified, Logged in successfully!"))
+            return res.status(status.OK).json(new ApiResponse(status.OK, { accessToken }, "User already verified, Logged in successfully!"))
         }
 
         user.isVerified = true;
@@ -146,7 +148,7 @@ export const verifyUser = async (req: Request, res: Response) => {
 
         await user.save();
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User verified successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "User verified successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -200,10 +202,10 @@ export const loginUser = async (req: Request, res: Response) => {
 
             await user.save();
 
-            return res.status(status.UNAUTHORIZED).send(new ApiResponse(status.UNAUTHORIZED, { success: false }, "User is not verified. Verification email sent again, please verify your email to login"));
+            return res.status(status.UNAUTHORIZED).json(new ApiResponse(status.UNAUTHORIZED, { success: false }, "User is not verified. Verification email sent again, please verify your email to login"));
         }
 
-        let { accessToken, refreshToken } = await signJwtTokens({ id: user._id, tokenVersion: user.tokenVersion });
+        let { accessToken, refreshToken } = signJwtTokens({ id: user._id, tokenVersion: user.tokenVersion });
 
         if (!accessToken || !refreshToken) {
             throw new ApiError(status.INTERNAL_SERVER_ERROR, "Token generation failed");
@@ -214,9 +216,10 @@ export const loginUser = async (req: Request, res: Response) => {
 
         await user.save();
 
-        setCookie(res, accessToken, refreshToken);
+        setAccessCookie(res, accessToken);
+        setRefreshCookie(res, refreshToken);
 
-        res.status(status.OK).send(new ApiResponse(status.OK, { accessToken }, "User Logged in successfully!"))
+        res.status(status.OK).json(new ApiResponse(status.OK, { accessToken }, "User Logged in successfully!"))
 
     } catch (error) {
         if (error instanceof ApiError) {
@@ -250,9 +253,10 @@ export const logoutUser = async (req: Request, res: Response) => {
             }
         );
 
+        res.clearCookie("accessToken");
         res.clearCookie("refreshToken");
 
-        return res.status(status.OK).send(
+        return res.status(status.OK).json(
             new ApiResponse(status.OK, {}, "User logged out successfully!")
         );
 
@@ -299,9 +303,9 @@ export const refreshToken = async (req: Request, res: Response) => {
         await user.save();
 
         let accessToken = signAccessToken({ id: user._id, tokenVersion: user.tokenVersion });
+        setAccessCookie(res, accessToken);
 
-
-        res.status(status.CREATED).send(new ApiResponse(status.CREATED, { accessToken }, "Access token refreshed successfully"));
+        res.status(status.CREATED).json(new ApiResponse(status.CREATED, { accessToken }, "Access token refreshed successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -349,7 +353,7 @@ export const changePassword = async (req: Request, res: Response) => {
         user.password = value.newPassword;
         await user.save();
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "Password changed successfully!"));
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "Password changed successfully!"));
 
     } catch (error: unknown) {
         if (error instanceof ApiError) {
@@ -392,7 +396,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
 
         await user.save();
 
-        return res.status(status.OK).send(new ApiResponse(status.OK, {token, user}, "A reset password link is sent to your email"));
+        return res.status(status.OK).json(new ApiResponse(status.OK, {token, user}, "A reset password link is sent to your email"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -447,7 +451,7 @@ export const resetPassword = async (req: Request, res: Response) => {
 
         await user.save();
         
-        res.status(status.OK).send(new ApiResponse(status.OK, {user}, "Password reset successfully!"));
+        res.status(status.OK).json(new ApiResponse(status.OK, {user}, "Password reset successfully!"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({

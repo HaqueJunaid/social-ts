@@ -7,6 +7,7 @@ import userModel from "../models/user.model.js";
 import { postModel } from "../models/post.model.js";
 import { likeModel } from "../models/like.model.js";
 import commentModel from "../models/comment.model.js";
+import cloudinary from "../config/cloudinary.js";
 
 // Contoller -> Get all posts
 export const getAllPosts = async (req: Request, res: Response) => {
@@ -84,7 +85,7 @@ export const getAllPosts = async (req: Request, res: Response) => {
             }
         ]);
 
-        res.status(status.OK).send(new ApiResponse(status.OK, posts, "All Post"));
+        res.status(status.OK).json(new ApiResponse(status.OK, posts, "All Post"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -127,7 +128,7 @@ export const createPost = async (req: Request, res: Response) => {
 
         await post.save();
 
-        res.status(status.CREATED).send(new ApiResponse(status.CREATED, post, "Post created successfully!"));
+        res.status(status.CREATED).json(new ApiResponse(status.CREATED, post, "Post created successfully!"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -145,6 +146,49 @@ export const createPost = async (req: Request, res: Response) => {
     }
 }
 
+// Contoller -> Delete post
+export const deletePost = async (req: Request, res: Response) => {
+    try {
+        const { postId } = req.params;
+        const ownerId = req.user?.id;
+        if (!postId) {
+            throw new ApiError(status.BAD_REQUEST, "Post id is required");
+        }
+
+        let result = await postModel.findOneAndDelete({ owner: ownerId, _id: postId });
+
+        console.log(result);
+
+        if (!result) {
+            throw new ApiError(status.BAD_REQUEST, "No post found with this id");
+        }
+
+        if (result?.postImage) {
+            let postImageUrl = result.postImage;
+            let postImageNameArray = postImageUrl?.split("/")
+            let postImageName = postImageNameArray[postImageNameArray?.length - 1];
+            let someting = await cloudinary.uploader.destroy(`uploads/${postImageName.split(".")[0]}`);
+            console.log(someting);
+        }
+
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "Post deleted successfully"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}
+
 // Controller -> Get Self Post
 export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => {
     try {
@@ -156,7 +200,7 @@ export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => 
             throw new ApiError(status.UNAUTHORIZED, "Invalid user id!");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, posts, "Posts found successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, posts, "Posts found successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -199,7 +243,7 @@ export const likePost = async (req: Request, res: Response) => {
 
             await likeModel.findOneAndDelete({ post: isAlreadyLiked.post, owner: isAlreadyLiked.owner });
 
-            return res.status(status.OK).send(new ApiResponse(status.OK, { isAlreadyLiked, liked }, "Post deliked successfully"));
+            return res.status(status.OK).json(new ApiResponse(status.OK, { isAlreadyLiked, liked }, "Post deliked successfully"));
         }
 
         let like = await likeModel.create({
@@ -210,7 +254,7 @@ export const likePost = async (req: Request, res: Response) => {
         post.likes += 1;
         await post.save();
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "Liked successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "Liked successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(status.OK).json({
@@ -259,7 +303,7 @@ export const commentOnPost = async (req: Request, res: Response) => {
             throw new ApiError(status.INTERNAL_SERVER_ERROR, "Something went wrong while commenting! Please try again");
         }
 
-        return res.status(status.OK).send(new ApiResponse(status.OK, {}, "Commented on post successfully"))
+        return res.status(status.OK).json(new ApiResponse(status.OK, {}, "Commented on post successfully"))
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -281,13 +325,13 @@ export const commentOnPost = async (req: Request, res: Response) => {
 export const editComment = async (req: Request, res: Response) => {
     try {
         const { commentId } = req.params;
-        const {content} = req.body;
+        const { content } = req.body;
         const userId = req.user?.id;
 
         if (!commentId) {
             throw new ApiError(status.BAD_REQUEST, "Comment id is required");
         }
-        
+
         console.log(content)
         if (!content || content === "") {
             throw new ApiError(status.BAD_REQUEST, "Comment is required and can't be empty");
@@ -312,7 +356,7 @@ export const editComment = async (req: Request, res: Response) => {
         result.comment = content;
         await result.save();
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "Comment updated successfully."))
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "Comment updated successfully."))
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -358,7 +402,7 @@ export const deleteComment = async (req: Request, res: Response) => {
             throw new ApiError(status.INTERNAL_SERVER_ERROR, "Something went wrong whiledeleting the comment");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, result, "Comment deleted successfully."))
+        res.status(status.OK).json(new ApiResponse(status.OK, result, "Comment deleted successfully."))
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({
@@ -379,17 +423,17 @@ export const deleteComment = async (req: Request, res: Response) => {
 // Contoller -> Get all comments of the post
 export const getAllCommentOfPost = async (req: Request, res: Response) => {
     try {
-        const {postId} = req.params;
+        const { postId } = req.params;
         if (!postId) {
             throw new ApiError(status.BAD_REQUEST, "Post id is required");
         }
 
-        const comments = await commentModel.find({post: postId}).select("-post").populate("owner", "username profileImage")
+        const comments = await commentModel.find({ post: postId }).select("-post").populate("owner", "username profileImage")
         if (!comments) {
             throw new ApiError(status.NOT_FOUND, "Unable to fetch comments");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, comments, "Comments fetched successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, comments, "Comments fetched successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(error.statusCode).json({

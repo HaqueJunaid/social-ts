@@ -1,5 +1,6 @@
-import {IPost, IPostDocument} from "../types/index.js";
-import {Schema, model} from "mongoose";
+import { IPostDocument } from "../types/index.js";
+import mongoose, { Schema, model } from "mongoose";
+import commentModel from "./comment.model.js";
 
 const postSchema = new Schema<IPostDocument>({
     postImage: {
@@ -22,6 +23,19 @@ const postSchema = new Schema<IPostDocument>({
         default: 0,
         min: 0
     }
-}, {timestamps: true});
+}, { timestamps: true });
 
+postSchema.pre("findOneAndDelete", async function () {
+    const docToDelete = await this.model.findOne(this.getQuery());
+
+    if (docToDelete) {
+        const result = await commentModel.deleteMany({
+            post: docToDelete._id
+        });
+
+        console.log(
+            `${result.deletedCount} comments deleted successfully.`
+        );
+    }
+});
 export const postModel = model<IPostDocument>("post", postSchema);

@@ -22,7 +22,7 @@ export const getUser = async (req: Request, res: Response) => {
             throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, user, "User fetched successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, user, "User fetched successfully"));
 
     } catch (error) {
         if (error instanceof ApiError) {
@@ -65,7 +65,7 @@ export const updateBio = async (req: Request, res: Response) => {
         user.bio = value.bio;
         await user.save();
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User bio updated successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "User bio updated successfully"));
 
     } catch (error: unknown) {
         if (error instanceof ApiError) {
@@ -88,7 +88,7 @@ export const updateBio = async (req: Request, res: Response) => {
 export const updateProfileImage = async (req: Request, res: Response) => {
     try {
 
-        res.status(status.OK).send(new ApiResponse(status.OK, req.file, "User profile image updated successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, req.file, "User profile image updated successfully"));
 
     } catch (error: unknown) {
         if (error instanceof ApiError) {
@@ -120,7 +120,7 @@ export const getAllPostsOfUser = async (req: Request, res: Response) => {
             throw new ApiError(status.BAD_REQUEST, "Invalid user id");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, posts, "Posts found successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, posts, "Posts found successfully"));
     } catch (error: unknown) {
         if (error instanceof ApiError) {
             return res.status(status.OK).json({
@@ -196,7 +196,7 @@ export const followUser = async (req: Request, res: Response) => {
             throw new ApiError(status.CONFLICT, "You are already following this user");
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User followed sucessfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "User followed sucessfully"));
     } catch (error: unknown) {
         await session.abortTransaction();
         if (error instanceof ApiError) {
@@ -254,7 +254,7 @@ export const unfollowUser = async (req: Request, res: Response) => {
             throw new ApiError(status.BAD_REQUEST, "You are not following this user")
         }
 
-        res.status(status.OK).send(new ApiResponse(status.OK, {}, "User unfollowd successfully"))
+        res.status(status.OK).json(new ApiResponse(status.OK, {}, "User unfollowd successfully"))
     } catch (error) {
         await session.abortTransaction();
         if (error instanceof ApiError) {

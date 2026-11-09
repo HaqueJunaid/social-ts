@@ -157,8 +157,6 @@ export const deletePost = async (req: Request, res: Response) => {
 
         let result = await postModel.findOneAndDelete({ owner: ownerId, _id: postId });
 
-        console.log(result);
-
         if (!result) {
             throw new ApiError(status.BAD_REQUEST, "No post found with this id");
         }

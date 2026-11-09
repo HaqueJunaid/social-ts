@@ -111,6 +111,7 @@ Email verification and password-reset links currently point to local URLs. Their
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/post/` | None | None | List all posts with owner username, bio, profile image, post image, caption, likes, timestamps, and `totalComments`, plus the total count. `data` is an array containing one object with `posts` and `totalPosts`. No pagination is implemented. |
 | `POST` | `/api/post/` | Required | `multipart/form-data`: required text field `postCaption`; optional file field `postImage` | Create a post for the signed-in user. Uploaded images are stored in Cloudinary; the created post is returned directly in `data`. |
+| `DELETE` | `/api/post/:postId` | Required | URL parameter `postId`; no body | Delete a post belonging to the signed-in user. If the post has an image, the controller also requests its removal from Cloudinary. Returns empty `data`; returns an error if no matching owned post is found. |
 | `POST` | `/api/post/like/:postId` | Required | URL parameter `postId`; no body | Toggle the signed-in user's like on the post (like/unlike). Liking returns empty `data`; unliking returns the previous like record(s) in `data`. |
 | `POST` | `/api/post/comment/:postId` | Required | URL parameter `postId`; JSON: `{ "comment": "Nice post!" }` | Add a comment to an existing post as the signed-in user. A non-empty `comment` is required; success returns empty `data`. |
 | `GET` | `/api/post/comment/:postId` | None | URL parameter `postId`; no body | List comments for the post, including each comment's owner username and profile image. The post reference is omitted from each returned comment. |
@@ -153,6 +154,13 @@ curl -X POST http://localhost:3000/api/post/ \
   -H "Authorization: Bearer <access-token>" \
   -F "postCaption=Hello world" \
   -F "postImage=@./photo.jpg"
+```
+
+### Delete a post
+
+```sh
+curl -X DELETE http://localhost:3000/api/post/<post-id> \
+  -H "Authorization: ******"
 ```
 
 ### Comment on a post

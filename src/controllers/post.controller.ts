@@ -8,6 +8,7 @@ import { postModel } from "../models/post.model.js";
 import { likeModel } from "../models/like.model.js";
 import commentModel from "../models/comment.model.js";
 import cloudinary from "../config/cloudinary.js";
+import mongoose from "mongoose";
 
 // Contoller -> Get all posts
 export const getAllPosts = async (req: Request, res: Response) => {
@@ -209,6 +210,99 @@ export const getAllPostsOfLoggedInUser = async (req: Request, res: Response) => 
         } else {
             return res.status(500).json({
                 success: true,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}
+
+// Controller -> Get Specific Post With Coments and Owner
+export const getPostWithComentAndOwner = async (req: Request<{ postId: string }>, res: Response) => {
+    try {
+        let { postId } = req.params;
+        if (!postId) {
+            throw new ApiError(status.BAD_REQUEST, "Post id is required");
+        }
+
+        const post = await postModel.aggregate([
+            {
+                $match: {
+                    _id: new mongoose.Types.ObjectId(postId)
+                }
+            },
+            // Get post owner
+            {
+                $lookup: {
+                    from: "users",
+                    localField: "owner",
+                    foreignField: "_id",
+                    pipeline: [
+                        {
+                            $project: {
+                                username: 1,
+                                profileImage: 1,
+                                bio: 1
+                            }
+                        }
+                    ],
+                    as: "owner"
+                }
+            },
+            {
+                $unwind: "$owner"
+            },
+            // Get comments
+            {
+                $lookup: {
+                    from: "comments",
+                    localField: "_id",
+                    foreignField: "post",
+                    pipeline: [
+                        {
+                            $project: {
+                                comment: 1,
+                                owner: 1,
+                                createdAt: 1
+                            }
+                        }
+                    ],
+                    as: "comments"
+                }
+            },
+            // Calculate total comments
+            {
+                $addFields: {
+                    totalComments: {
+                        $size: "$comments"
+                    }
+                }
+            },
+            // Final response projection
+            {
+                $project: {
+                    postImage: 1,
+                    postCaption: 1,
+                    owner: 1,
+                    likes: 1,
+                    comments: 1,
+                    totalComments: 1,
+                    createdAt: 1
+                }
+            }
+        ]);
+
+        res.status(status.OK).json(new ApiResponse(status.OK, post, "Success"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
                 message: "Internal server error",
                 error: []
             });

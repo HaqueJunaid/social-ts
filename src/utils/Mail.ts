@@ -12,7 +12,7 @@ export const sendVerificationEmail = async (email: string, payload: string) => {
                <a href="${verficationLink}">${verficationLink}</a>`
     }
 
-    await transporter.jsonMail(mailOptions, (error, info) => {
+    await transporter.sendMail(mailOptions, (error, info) => {
         if (error) {
             console.error("Error sending email:", error);
         } else {
@@ -31,7 +31,7 @@ export const sendPasswordResetEmail = async (email: string, payload: string) => 
                <a href="${resetLink}">${resetLink}</a>`
     }
 
-    await transporter.jsonMail(mailOptions, (error, info) => {
+    await transporter.sendMail(mailOptions, (error, info) => {
         if (error) {
             console.error("Error sending email:", error);
         } else {

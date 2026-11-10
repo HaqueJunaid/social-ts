@@ -68,7 +68,7 @@ export const registerUser = async (req: Request, res: Response) => {
             profileImage: req.file?.path || undefined,
         })
 
-        let token = await generateEmailVerifiactionToken({ user_email: newUser.email, user_id: newUser._id });
+        let token = generateEmailVerifiactionToken({ user_email: newUser.email, user_id: newUser._id });
 
         if (!token) {
             throw new ApiError(status.INTERNAL_SERVER_ERROR, "Verification token generation failed");

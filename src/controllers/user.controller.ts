@@ -17,12 +17,17 @@ export const getUser = async (req: Request, res: Response) => {
         }
 
         const user = await userModel.findById(req.user?.id).select("-password -refreshToken -refreshTokenExpires -emailVerificationTokenExpires -emailVerificationToken -isVerified");
+        const [totalPosts, totalFollowers, totalFollowings] = await Promise.all([
+            postModel.countDocuments({owner: req.user?.id}),
+            followModel.countDocuments({ following: req.user?.id}),
+            followModel.countDocuments({ follower: req.user?.id}),
+        ])
 
         if (!user) {
             throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
         }
 
-        res.status(status.OK).json(new ApiResponse(status.OK, user, "User fetched successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, {user, totalPosts, totalFollowers, totalFollowings}, "User fetched successfully"));
 
     } catch (error) {
         if (error instanceof ApiError) {

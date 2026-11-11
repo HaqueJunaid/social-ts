@@ -8,8 +8,8 @@ const userRouter = Router();
 
 userRouter.route("/").get(protect, getUser);
 userRouter.route("/posts").get(protect, getAllPostsOfLoggedInUser);
-userRouter.route("/updateBio").put(protect, updateBio);
-userRouter.route("/updateProfileImage").put(protect, upload.single("newProfileImage"), updateProfileImage);
+userRouter.route("/updateBio").patch(protect, updateBio);
+userRouter.route("/updateProfileImage").patch(protect, upload.single("newProfileImage"), updateProfileImage);
 userRouter.route("/:userId").get(getAllPostsOfUser);
 userRouter.route("/follow/:followingId").post(protect, followUser).delete(protect, unfollowUser);
 

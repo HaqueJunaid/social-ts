@@ -7,6 +7,7 @@ import { validateBio } from "../utils/JoiValidations.js";
 import { postModel } from "../models/post.model.js";
 import mongoose from "mongoose";
 import followModel from "../models/follow.model.js";
+import cloudinary from "../config/cloudinary.js";
 
 // Controller -> Get User
 export const getUser = async (req: Request, res: Response) => {
@@ -18,16 +19,16 @@ export const getUser = async (req: Request, res: Response) => {
 
         const user = await userModel.findById(req.user?.id).select("-password -refreshToken -refreshTokenExpires -emailVerificationTokenExpires -emailVerificationToken -isVerified");
         const [totalPosts, totalFollowers, totalFollowings] = await Promise.all([
-            postModel.countDocuments({owner: req.user?.id}),
-            followModel.countDocuments({ following: req.user?.id}),
-            followModel.countDocuments({ follower: req.user?.id}),
+            postModel.countDocuments({ owner: req.user?.id }),
+            followModel.countDocuments({ following: req.user?.id }),
+            followModel.countDocuments({ follower: req.user?.id }),
         ])
 
         if (!user) {
             throw new ApiError(status.UNAUTHORIZED, "User is not authenticated");
         }
 
-        res.status(status.OK).json(new ApiResponse(status.OK, {user, totalPosts, totalFollowers, totalFollowings}, "User fetched successfully"));
+        res.status(status.OK).json(new ApiResponse(status.OK, { user, totalPosts, totalFollowers, totalFollowings }, "User fetched successfully"));
 
     } catch (error) {
         if (error instanceof ApiError) {
@@ -92,6 +93,28 @@ export const updateBio = async (req: Request, res: Response) => {
 // Controller -> Update ProfileImage
 export const updateProfileImage = async (req: Request, res: Response) => {
     try {
+        let userId = req.user?.id;
+        let newProfileImagePath = req.file?.path;
+
+        if (!newProfileImagePath) {
+            throw new ApiError(status.BAD_REQUEST, "Profile image is required");
+        }
+
+        let user = await userModel.findById(userId);
+        if (!user) {
+            throw new ApiError(status.NOT_FOUND, "User not found");
+        }
+
+        let olderProfilePath = user.profileImage;
+        if (olderProfilePath || olderProfilePath?.length) {
+            let olderProfilePathArray = olderProfilePath?.split("/")
+            let olderProfileImageName = olderProfilePathArray[olderProfilePathArray?.length - 1];
+
+            await cloudinary.uploader.destroy(`uploads/${olderProfileImageName.split(".")[0]}`);
+        }
+
+        user.profileImage = newProfileImagePath;
+        await user.save();
 
         res.status(status.OK).json(new ApiResponse(status.OK, req.file, "User profile image updated successfully"));
 
@@ -228,7 +251,7 @@ export const unfollowUser = async (req: Request, res: Response) => {
     try {
 
         const followerId = req.user?.id;
-        const {followingId} = req.params;
+        const { followingId } = req.params;
 
         if (!followingId) {
             throw new ApiError(status.BAD_REQUEST, "User's id is required whom you wan't to follow");

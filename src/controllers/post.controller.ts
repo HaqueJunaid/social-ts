@@ -166,8 +166,7 @@ export const deletePost = async (req: Request, res: Response) => {
             let postImageUrl = result.postImage;
             let postImageNameArray = postImageUrl?.split("/")
             let postImageName = postImageNameArray[postImageNameArray?.length - 1];
-            let someting = await cloudinary.uploader.destroy(`uploads/${postImageName.split(".")[0]}`);
-            console.log(someting);
+            await cloudinary.uploader.destroy(`uploads/${postImageName.split(".")[0]}`);
         }
 
         res.status(status.OK).json(new ApiResponse(status.OK, {}, "Post deleted successfully"));
@@ -177,6 +176,59 @@ export const deletePost = async (req: Request, res: Response) => {
                 success: false,
                 message: error.message,
                 error: error.error
+            });
+        } else {
+            return res.status(500).json({
+                success: false,
+                message: "Internal server error",
+                error: []
+            });
+        }
+    }
+}
+
+// Contoller -> Update Post
+export const updatePost = async (req: Request, res: Response) => {
+    try {
+        let { postId } = req.params;
+        let userId = req.user?.id;
+        let { caption } = req.body;
+
+        if (!postId) {
+            throw new ApiError(status.BAD_REQUEST, "Post id is required");
+        }
+        if (!caption || caption === "") {
+            throw new ApiError(status.BAD_REQUEST, "Caption is required");
+        }
+
+        let post = await postModel.findOne({ _id: postId, owner: userId });
+        if (!post) {
+            throw new ApiError(status.NOT_FOUND, "Post not found");
+        }
+
+        if (req.file) {
+            if (post.postImage) {
+                let postImageUrl = post.postImage;
+                let postImageNameArray = postImageUrl?.split("/")
+                let postImageName = postImageNameArray[postImageNameArray?.length - 1];
+                
+                await cloudinary.uploader.destroy(`uploads/${postImageName.split(".")[0]}`);
+                post.postImage = req.file?.path;
+            } else {
+                post.postImage = req.file?.path;
+            }   
+        }
+
+        post.postCaption = caption;
+        await post.save();
+
+        res.status(status.OK).json(new ApiResponse(status.OK, postId, "Post updated successfully"));
+    } catch (error: unknown) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                errors: error.error
             });
         } else {
             return res.status(500).json({
